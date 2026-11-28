@@ -102,6 +102,50 @@ L'interface est servie sur <http://localhost:8000>. `make help` liste toutes les
 
 ---
 
+## Tout rejouer, en une commande
+
+```bash
+python scripts/rejouer_tout.py
+```
+
+Les étapes s'enchaînent dans l'ordre où elles se nourrissent — tables, passages,
+index, mesures — et **la première qui échoue arrête tout**. Une étape qui
+continue sans son entrée produit un résultat silencieusement faux : c'est
+arrivé, l'index s'est construit sans la base française parce qu'un fichier
+manquant était seulement signalé.
+
+```bash
+python scripts/rejouer_tout.py --lister          # voir les étapes sans rien lancer
+python scripts/rejouer_tout.py --sans-collecte   # partir des tables déjà écrites
+python scripts/rejouer_tout.py --sans-vecteurs   # sauter l'évaluation dense
+```
+
+Compter deux minutes sans la collecte ni les vecteurs. `make tout` fait la même
+chose.
+
+### Ce que chaque étape écrit, et où le lire
+
+| Commande | Produit | À lire |
+|---|---|---|
+| `scripts/build_week1.py --suffixe _40molecules` | les 26 tables consolidées | `data/reference/` |
+| `scripts/build_index.py` | les passages de la base française | `data/processed/passages_bdm.jsonl` |
+| `scripts/construire_corpus.py` | les passages du registre | `data/processed/corpus_40molecules.jsonl` |
+| `scripts/build_unified_index.py` | **l'index unique, 69 102 passages** | `data/processed/passages_all.jsonl` |
+| `scripts/build_documents_index.py` | les métadonnées par document | `data/processed/documents_index.json` |
+| `scripts/tableau_conformite.py` | le tableau de conformité par source | [`docs/CONFORMITE.md`](docs/CONFORMITE.md) |
+| `scripts/run_refusal_eval.py` | les refus sur les questions sans réponse | `eval/results/refusal_eval.md` |
+| `scripts/run_trap_eval.py` | reformulation et noms proches | `eval/results/trap_eval.md` |
+| `scripts/comparer_tailles_passages.py` | l'effet de la taille des passages | `eval/results/tailles_passages.md` |
+| `scripts/run_retrieval_eval.py` | lexical contre vecteurs | `eval/results/retrieval_eval.md` |
+
+> **`passages_all.jsonl` n'est pas au dépôt** : 165 Mo, au-dessus de la limite
+> de 100 Mo par fichier de GitHub. Il se rebâtit en cinq secondes avec
+> `python scripts/build_unified_index.py`, à partir des trois fichiers sources
+> qui, eux, sont versionnés. La sortie doit annoncer **69 102 passages** ; si
+> elle en annonce 11 791, c'est que le `git pull` n'a pas été fait.
+
+---
+
 ## État d'avancement
 
 | Brique | Module | État |
