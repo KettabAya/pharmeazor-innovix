@@ -45,3 +45,14 @@ Untitled*.ipynb
 Thumbs.db
 PHARMEAZOR-DOSSIER-COMPLET.pdf
 MON-TRAVAIL.md
+
+# --- l'index unique : rebâti en cinq secondes, et trop gros pour GitHub ---
+#
+# 165 Mo, au-dessus de la limite de 100 Mo par fichier. Le versionner
+# n'apportait rien, puisque `python scripts/build_unified_index.py` le
+# reconstruit à partir des trois fichiers sources, qui restent au dépôt. Pire :
+# la version qui y figurait datait de la construction qui sautait la base
+# française, si bien qu'un `git pull` ramenait un index de 11 791 passages là
+# où le corpus en compte 69 102, et toute mesure refaite dessus repartait de
+# l'erreur corrigée depuis.
+data/processed/passages_all.jsonl
