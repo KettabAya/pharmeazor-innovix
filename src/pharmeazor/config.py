@@ -38,6 +38,11 @@ DATA = ROOT / "data"
 MOLECULES_PROJET: tuple[str, ...] = (
     "PARACETAMOL",
     "AMOXICILLINE",
+    # L'enseignant demande « amoxicilline + acide clavulanique » (n° 14 de sa
+    # liste). Seule l'amoxicilline figurait ici : les 29 produits de
+    # l'association sortaient du perimetre des qu'on exigeait que TOUTES leurs
+    # substances y figurent.
+    "ACIDE CLAVULANIQUE",
     "AMLODIPINE",
     "IBUPROFENE",
     "DICLOFENAC",

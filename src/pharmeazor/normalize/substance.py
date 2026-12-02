@@ -39,7 +39,15 @@ import unicodedata
 from dataclasses import dataclass, field
 from functools import lru_cache
 
-__all__ = ["Substance", "parse_inn", "normaliser_substance", "concerne_molecule", "corriger_fautes"]
+__all__ = [
+    "Substance",
+    "parse_inn",
+    "normaliser_substance",
+    "concerne_molecule",
+    "toutes_substances_visees",
+    "substances_de",
+    "corriger_fautes",
+]
 
 # "X <sel> EXPRIME EN Y" / "EXPRIMEE EN" / "EXPRIMES EN" : Y est la base.
 _EXPRIME_EN = re.compile(r"\bEXPRIM\w*\s+EN\s+(?P<base>.+)$", re.I)
@@ -325,3 +333,30 @@ def concerne_molecule(inn: str | None, cibles: tuple[str, ...]) -> bool:
         return True
     base = corriger_fautes(parse_inn(texte).base.upper())
     return any(base.startswith(c) for c in cibles)
+
+def substances_de(inn: str | None) -> list[str]:
+    """Les substances d'une DCI, séparées comme le registre les écrit.
+
+    Le ministère sépare une association par « / » ou « + » :
+    ``VALSARTAN/HYDROCHLOROTHIAZIDE`` en porte deux, ``PARACETAMOL`` une seule.
+    """
+    texte = corriger_fautes((inn or "").upper())
+    return [part.strip() for part in re.split(r"[/+]", texte) if part.strip()]
+
+
+def toutes_substances_visees(inn: str | None, cibles: tuple[str, ...]) -> bool:
+    """Toutes les substances de cette DCI relèvent-elles des molécules visées ?
+
+    Plus exigeant que :func:`concerne_molecule`, qui suffit dès qu'une seule
+    substance est visée. Un produit ``AMLODIPINE/IRBESARTAN`` contient bien de
+    l'amlodipine, mais aussi de l'irbésartan, que nous n'étudions pas : le
+    retenir ferait entrer au catalogue une molécule dont nous n'avons aucun
+    document.
+
+    >>> toutes_substances_visees("PARACETAMOL/CODEINE", ("PARACETAMOL", "CODEINE"))
+    True
+    >>> toutes_substances_visees("PARACETAMOL/CAFEINE", ("PARACETAMOL", "CODEINE"))
+    False
+    """
+    parties = substances_de(inn)
+    return bool(parties) and all(concerne_molecule(p, cibles) for p in parties)

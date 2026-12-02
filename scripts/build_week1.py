@@ -34,6 +34,7 @@ from pharmeazor.config import MOLECULES_PROJET  # noqa: E402
 from pharmeazor.normalize.catalogue import Catalogue  # noqa: E402
 from pharmeazor.normalize.substance import (  # noqa: E402
     concerne_molecule,
+    toutes_substances_visees,
     corriger_fautes,
     normaliser_substance,
     parse_inn,
@@ -184,6 +185,20 @@ def targeted(inn: str, targets: tuple[str, ...]) -> bool:
     return concerne_molecule(inn, targets)
 
 
+def entierement_au_perimetre(inn: str, targets: tuple[str, ...]) -> bool:
+    """Toutes les substances du produit figurent-elles a la liste demandee ?
+
+    L'enseignant a fixe quarante molecules. Un produit AMLODIPINE/IRBESARTAN
+    contient bien de l'amlodipine, mais aussi de l'irbesartan, qui n'y figure
+    pas : le retenir ferait entrer au catalogue une molecule dont nous n'avons
+    collecte aucun document.
+
+    Plus stricte que `targeted`, qui suffit des qu'UNE substance est visee et
+    reste la bonne pour compter la couverture d'une molecule.
+    """
+    return toutes_substances_visees(inn, targets)
+
+
 def normaliser_texte(valeur: str) -> str:
     """Espaces de bord retires, espaces internes ramenes a un seul.
 
@@ -264,12 +279,22 @@ def extract_nomenclature(targets: tuple[str, ...]) -> list[dict]:
     puisse jamais etre propose comme equivalent.
     """
     rows: list[dict] = []
+    # Le numero suit TOUTES les lignes qui relevent d'une molecule demandee,
+    # y compris celles qu'on n'ecrit pas. Sans cela, ecarter une ligne
+    # decalerait toutes les suivantes : 850 identifiants sur 863 designeraient
+    # un autre produit, et les 8 895 passages qui les citent parleraient du
+    # mauvais medicament. Les lignes ecartees laissent un trou dans la
+    # numerotation, ce qui est sans consequence et se relit.
+    rang = 0
     for book in [classeur_le_plus_recent(bavard=True)]:
         for row in read_workbook(book, sheets={"nomenclature"}):
             if not targeted(row.inn, targets):
                 continue
+            rang += 1
+            if not entierement_au_perimetre(row.inn, targets):
+                continue
             rows.append({
-                "drug_id": f"DZ-{len(rows) + 1:04d}",
+                "drug_id": f"DZ-{rang:04d}",
                 "therapeutic_class": therapeutic_class(row.inn),
                 "inn": normaliser_texte(row.inn),
                 "brand_name": normaliser_texte(row.brand_name),
