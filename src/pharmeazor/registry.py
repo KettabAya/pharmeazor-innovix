@@ -11,6 +11,7 @@ them, so the reader can always check the source.
 from __future__ import annotations
 
 import csv
+import re
 from functools import cache
 from pathlib import Path
 
@@ -48,17 +49,55 @@ _ORDRE_DES_ALIAS = ("brand", "inn", "registration", "code")
 LONGUEUR_ALIAS_MINIMALE = 3
 
 
-def _lignes_pour(name: str) -> list[dict[str, str]]:
-    """Les lignes du name_index qui portent ce nom, les plus précises d'abord."""
-    cherche = (name or "").strip().lower()
+#: La queue de dosage a la fin d'un nom de produit, et ce qui la suit.
+#:
+#: Le `name_index` n'ecrit que la marque nue -- << doliprane >> sept fois, une
+#: par presentation. La comparaison etant une egalite, << DOLIPRANE 2.4% >> ne
+#: correspondait a rien, et c'est pire qu'une absence de reponse : `retrieve()`
+#: filtre sur les identifiants resolus, donc sans aucun il ne filtre plus, et
+#: la profondeur de recherche tombe de 200 a 15 resultats. En silence.
+#:
+#: Le motif exige un blanc avant le chiffre, pour ne pas couper un nom ou le
+#: chiffre est dans le mot : << ACIDE 5-AMINOSALICYLIQUE >> et << VITAMINE B12 >>
+#: restent entiers. Les unites les plus longues viennent d'abord, pour que
+#: << 500mg >> ne laisse pas un << m >> derriere lui.
+_QUEUE_DE_DOSAGE = re.compile(
+    r"\s+\d+(?:[.,]\d+)?\s*(?:%|mg/ml|mcg|mg|ml|ui|g)?(?:\s+\S+)*$",
+    re.IGNORECASE,
+)
+
+
+def _sans_dosage(nom: str) -> str:
+    """<< DOLIPRANE 2.4% suspension buvable >> -> << DOLIPRANE >>."""
+    return _QUEUE_DE_DOSAGE.sub("", nom or "").strip()
+
+
+def _lignes_exactes(cherche: str) -> list[dict[str, str]]:
+    """Les lignes dont l'alias vaut exactement ce nom."""
     if len(cherche) < LONGUEUR_ALIAS_MINIMALE:
         return []
-    trouvees = [
+    return [
         ligne
         for ligne in _table("name_index")
         if ligne["alias_normalized"].lower() == cherche
         and len(ligne["alias_normalized"].strip()) >= LONGUEUR_ALIAS_MINIMALE
     ]
+
+
+def _lignes_pour(name: str) -> list[dict[str, str]]:
+    """Les lignes du name_index qui portent ce nom, les plus précises d'abord.
+
+    L'egalite est essayee telle quelle d'abord : un nom qui se resout deja ne
+    change pas de sens. C'est seulement quand elle ne rend rien que la queue de
+    dosage est retiree, et le nom nu reessaye une fois.
+    """
+    cherche = (name or "").strip().lower()
+    trouvees = _lignes_exactes(cherche)
+
+    if not trouvees:
+        nu = _sans_dosage(cherche)
+        if nu and nu != cherche:
+            trouvees = _lignes_exactes(nu)
 
     def rang(ligne: dict[str, str]) -> int:
         kind = (ligne.get("kind") or "").lower()
