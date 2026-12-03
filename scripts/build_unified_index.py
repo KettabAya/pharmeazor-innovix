@@ -100,6 +100,43 @@ def _pays_par_source() -> dict[str, str]:
             if s.get("source_id") and s.get("country")}
 
 
+def _autorite(p: dict) -> int:
+    try:
+        return int(p.get("authority") or p.get("autorite") or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def _remplacer(retenu: dict, venu: dict) -> bool:
+    """Deux sources portent le même texte : garder la mieux classée, nommer l'autre.
+
+    Le même paragraphe figure souvent dans le RCP et dans la notice d'un même
+    produit. En gardant simplement le premier lu, l'index retenait 131 fois la
+    notice française (rang 3) et jetait le RCP algérien officiel (rang 5) --
+    l'inverse de la règle du projet, et par le seul effet de l'ordre de lecture.
+
+    Le passage retenu est remplacé sur place, pour que l'ordre du fichier ne
+    change pas, et les deux sources sont consignées dans ``sources_identiques``
+    afin qu'aucune provenance ne disparaisse.
+
+    Rend True si le passage retenu a cédé sa place.
+    """
+    sources = retenu.setdefault(
+        "sources_identiques", [retenu.get("source_id")] if retenu.get("source_id") else []
+    )
+    if venu.get("source_id") and venu["source_id"] not in sources:
+        sources.append(venu["source_id"])
+
+    if _autorite(venu) <= _autorite(retenu):
+        return False
+
+    # La source mieux classée prend la place, et hérite de la liste des sources.
+    retenu.clear()
+    retenu.update(venu)
+    retenu["sources_identiques"] = sources
+    return True
+
+
 def normaliser(p: dict) -> dict:
     """Donner au passage le vocabulaire commun, sans rien perdre de l'ancien.
 
@@ -162,9 +199,11 @@ def main() -> int:
         )
         return 1
 
-    seen_text: set[str] = set()
+    #: Où se trouve, dans ``merged``, le passage déjà retenu pour ce texte.
+    position_du_texte: dict[str, int] = {}
     seen_interactions: set[tuple] = set()
     merged: list[dict] = []
+    remplaces = 0
 
     for input_file in INPUT_FILES:
         added = skipped_dup = skipped_boiler = skipped_inter = 0
@@ -173,8 +212,12 @@ def main() -> int:
                 p = normaliser(json.loads(line))
                 text = p.get("text", "")
 
-                if text in seen_text:
+                if text in position_du_texte:
                     skipped_dup += 1
+                    # Le même texte figure dans deux sources : celle qui reste
+                    # doit être la mieux classée, et l'autre être nommée.
+                    if _remplacer(merged[position_du_texte[text]], p):
+                        remplaces += 1
                     continue
                 if any(text.startswith(prefix) for prefix in BOILERPLATE_PREFIXES):
                     skipped_boiler += 1
@@ -187,7 +230,7 @@ def main() -> int:
                 if ikey:
                     seen_interactions.add(ikey)
 
-                seen_text.add(text)
+                position_du_texte[text] = len(merged)
                 merged.append(p)
                 added += 1
 
@@ -195,6 +238,9 @@ def main() -> int:
             f"  {input_file.name}: +{added}, -{skipped_dup} identiques, "
             f"-{skipped_boiler} pieds de page, -{skipped_inter} interactions répétées"
         )
+
+    if remplaces:
+        print(f"  {remplaces} passage(s) cédés à une source mieux classée")
 
     with OUT_FILE.open("w", encoding="utf-8") as fh:
         for p in merged:
