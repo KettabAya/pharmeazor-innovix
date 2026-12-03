@@ -17,9 +17,20 @@ PASSAGES_ALL = Path("data/processed/passages_all.jsonl")
 REFUSAL = "Information non trouvée dans les sources consultées."
 
 
-def load_passages_by_id() -> dict[str, dict]:
+@lru_cache(maxsize=4)
+def load_passages_by_id(passages_file: Path = PASSAGES_ALL) -> dict[str, dict]:
+    """Les passages ranges par identifiant, lus une fois et retenus.
+
+    Mesure du 03/12/2026 : relire les 69 035 passages prend 3,8 s, et
+    `retrieve()` le faisait a chaque question. Avec l'index BM25 reconstruit
+    en meme temps, cela faisait 24,1 s d'attente par question.
+
+    Le fichier devient un argument pour que les tests -- et les scripts qui
+    travaillent sur un autre corpus -- ne soient pas obliges de passer par
+    celui de la production.
+    """
     by_id: dict[str, dict] = {}
-    with PASSAGES_ALL.open(encoding="utf-8") as fh:
+    with Path(passages_file).open(encoding="utf-8") as fh:
         for line in fh:
             p = json.loads(line)
             by_id[str(p["passage_id"])] = p

@@ -4,6 +4,7 @@ import json
 import re
 import unicodedata
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 from rank_bm25 import BM25Okapi
@@ -157,7 +158,20 @@ class BM25Index:
         return results
 
 
+@lru_cache(maxsize=4)
 def load_passages_index(passages_file: Path = PASSAGES_FILE) -> BM25Index:
+    """L'index du corpus, construit une fois et retenu.
+
+    Mesure du 03/12/2026 : batir l'index sur les 69 035 passages prend 20,3 s.
+    `pipeline.retrieve()` appelait cette fonction a CHAQUE question, et
+    reconstruisait donc le meme index a l'identique -- vingt secondes
+    d'attente par question qui n'etaient pas de la recherche.
+
+    Le corpus est un fichier produit par la chaine de construction, pas une
+    donnee qui bouge pendant qu'on repond : le relire n'y changeait rien. Un
+    index par fichier est retenu, pour que les scripts qui en comparent
+    plusieurs gardent chacun le leur.
+    """
     idx = BM25Index()
     with Path(passages_file).open(encoding="utf-8") as fh:
         for line in fh:
