@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import datetime as _dt
 import json
 import unicodedata
 from functools import lru_cache
@@ -11,6 +12,7 @@ from pharmeazor.collect.registry import SOURCES_EQUIVALENTES, SourceRegistry
 from pharmeazor.normalize.substance import parse_inn
 from pharmeazor.registry import interactions_of, resolve_dci, resolve_drug_ids
 from pharmeazor.retrieve.bm25 import load_passages_index
+from pharmeazor.schemas import Authority, Citation, Passage, Provenance
 
 PASSAGES_ALL = Path("data/processed/passages_all.jsonl")
 
@@ -240,9 +242,17 @@ def completer_la_rubrique(
     if not ajouts:
         return retenus
 
+    # Les passages trouves par la recherche portent un score BM25, ceux
+    # ajoutes par la structure n'en ont aucun : les deux ordres ne sont pas
+    # comparables. Mettre simplement les premiers devant affichait deux
+    # notices francaises de rang 2 avant le RCP officiel algerien de rang 4.
+    # Dans ce groupe, c'est donc l'autorite qui ordonne -- << le rang
+    # superieur l'emporte >>.
+    groupe = sorted(deja + ajouts, key=lambda p: -_autorite_de(p))
+
     autres = [p for p in retenus if p.get("section_type") != rubrique]
-    place = max(0, top_k - len(deja) - len(ajouts))
-    return deja + ajouts + autres[:place]
+    place = max(0, top_k - len(groupe))
+    return groupe + autres[:place]
 
 
 def retrieve(
@@ -297,17 +307,72 @@ INTERACTIONS:
     return ask_llm(prompt)
 
 
-def _make_citations(passages: list[dict]):
+def _rang(valeur) -> Authority:
+    """Le rang d'autorite ecrit dans un passage, ramene a l'echelle du projet.
 
-    from pharmeazor.schemas import Citation
+    Les passages l'ecrivent en texte -- '4', '2' -- et rien ne garantit qu'il
+    soit lisible. Un rang illisible devient DISCARDED : on ne devine pas une
+    autorite, et un zero ne fait passer aucun passage devant un autre.
+    """
+    try:
+        return Authority(int(valeur))
+    except (TypeError, ValueError):
+        return Authority.DISCARDED
 
-    citations = []
+
+def _date_de_collecte(valeur) -> _dt.date:
+    """La date notee par le collecteur, ou aujourd'hui si elle manque."""
+    try:
+        return _dt.date.fromisoformat(str(valeur))
+    except (TypeError, ValueError):
+        return _dt.date.today()
+
+
+def _make_citations(passages: list[dict]) -> list[Citation]:
+    """Faire de vraies citations a partir des passages que la recherche rend.
+
+    `Citation` attend un `Passage`, et verifie que le texte cite s'y trouve
+    mot pour mot. On lui passait le dictionnaire brut, d'ou :
+
+        AttributeError: 'dict' object has no attribute 'text'
+
+    et `answer()` tombait avant de rendre quoi que ce soit. Le repli ecrit a
+    cote ne rattrapait qu'un `TypeError`.
+
+    Le pays est lu sur le passage et JAMAIS laisse par defaut : `Provenance`
+    vaut << DZ >> faute de mieux, ce qui ferait passer les 64 912 passages
+    francais du corpus pour algeriens -- et `check_sources_algeriennes`, qui
+    signale une reponse fondee sur l'etranger seul, repondrait PASS a chaque
+    fois.
+
+    Un passage sans texte est ecarte : mieux vaut une citation de moins
+    qu'une reponse perdue.
+    """
+    citations: list[Citation] = []
     for p in passages:
-        try:
-            citations.append(Citation(passage=p, quote=p["text"]))
-        except TypeError:
-            # fallback: the Citation may accept a dict directly
-            citations.append(Citation(p))
+        texte = p.get("text") or ""
+        if not texte.strip():
+            continue
+
+        provenance = Provenance(
+            source_id=p.get("source_id") or p.get("source_name") or "",
+            url=p.get("url") or "",
+            authority=_rang(p.get("authority") or p.get("autorite")),
+            collected_at=_date_de_collecte(p.get("collected_at")),
+            language=p.get("language") or "fr",
+            country=p.get("country") or p.get("pays") or "",
+        )
+        passage = Passage(
+            passage_id=str(p.get("passage_id") or ""),
+            doc_id=str(p.get("doc_id") or p.get("document") or ""),
+            text=texte,
+            provenance=provenance,
+            section=p.get("section_type") or p.get("section"),
+            char_start=int(p.get("char_start") or 0),
+            char_end=int(p.get("char_end") or 0),
+            dci_bases=tuple(p.get("dci_bases") or ()),
+        )
+        citations.append(Citation(passage=passage, quote=texte))
     return citations
 
 

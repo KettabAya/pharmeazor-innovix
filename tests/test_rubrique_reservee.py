@@ -124,6 +124,32 @@ class TestCompleterLaRubrique:
         sortie = completer_la_rubrique(retenus, candidats, "contre_indications", 5)
         assert sortie[0]["passage_id"] == "ci"
 
+    def test_l_algerien_officiel_passe_devant_le_francais(self):
+        """Deux classements qu'on ne peut pas comparer : l'autorite tranche.
+
+        Les passages trouves par la recherche portent un score BM25 ; ceux
+        ajoutes par la structure n'en ont aucun. Mettre simplement les
+        premiers devant affichait, sur << contre-indications du MIBRAL >>,
+        deux notices francaises de rang 2 en [1] et [2] et le RCP officiel
+        algerien de rang 4 en [3] -- l'inverse de << le rang superieur
+        l'emporte >>.
+
+        Dans le groupe de la rubrique demandee, c'est donc l'autorite qui
+        ordonne, puisque aucun score n'y est comparable.
+        """
+        retenus = [_p("fr1", "contre_indications", autorite=2)] + [
+            _p(str(i), "posologie") for i in range(4)
+        ]
+        candidats = [_p("dz", "contre_indications", autorite=4)]
+        sortie = completer_la_rubrique(retenus, candidats, "contre_indications", 5)
+        assert [p["passage_id"] for p in sortie[:2]] == ["dz", "fr1"]
+
+    def test_une_autre_rubrique_reste_apres_celle_demandee(self):
+        retenus = [_p("po", "posologie", autorite=4)]
+        candidats = [_p("ci", "contre_indications", autorite=2)]
+        sortie = completer_la_rubrique(retenus, candidats, "contre_indications", 5)
+        assert [p["passage_id"] for p in sortie] == ["ci", "po"]
+
     def test_la_reponse_ne_depasse_jamais_le_nombre_demande(self):
         retenus = [_p(str(i), "posologie") for i in range(5)]
         candidats = [_p(f"ci{i}", "contre_indications") for i in range(4)]
