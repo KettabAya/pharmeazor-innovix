@@ -13,6 +13,7 @@ except ImportError:
     print("pip install pyyaml", file=sys.stderr)
     sys.exit(1)
 
+from pharmeazor.extract.sections import fichiers_de_sections, nom_du_document
 from pharmeazor.schemas import Authority
 
 PROCESSED = Path("data/processed")
@@ -213,9 +214,9 @@ def main() -> int:
     drugs = load_drugs()
     collect = load_collect()
 
-    section_files = sorted(SECTIONS_DIR.glob("*_sections.json"))
+    section_files = fichiers_de_sections(SECTIONS_DIR)
     if not section_files:
-        print(f"No *_sections.json in {SECTIONS_DIR}/", file=sys.stderr)
+        print(f"No *_sections*.json in {SECTIONS_DIR}/", file=sys.stderr)
         return 1
 
     index: dict[str, dict] = {}
@@ -225,7 +226,7 @@ def main() -> int:
 
     for sf in section_files:
         data = json.loads(sf.read_text(encoding="utf-8"))
-        doc = data.get("document") or sf.stem.removesuffix("_sections")
+        doc = data.get("document") or nom_du_document(sf)
         drug, rule, restants = match_drug(doc, rules, drugs)
 
         if rule is None:

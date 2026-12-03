@@ -322,6 +322,23 @@
     "forme": "",
     "produits_indiscernables": 0
   },
+  "ciprofloxacine_beker_750mg_rcp": {
+    "drug_id": "DZ-0857",
+    "dci": "CIPROFLOXACINE SOUS FORME D' HDROCHLORIDE MONOHYDRATE",
+    "therapeutic_class": "antibiotique",
+    "source_name": "anpp_rcp",
+    "authority": 4,
+    "language": "fr",
+    "collected_at": "2026-11-20",
+    "url": "https://rcp.anpp.dz/",
+    "country": "DZ",
+    "document_type": "rcp",
+    "n_enregistrement": "",
+    "laboratoire": "",
+    "dosage": "",
+    "forme": "",
+    "produits_indiscernables": 0
+  },
   "clarithromycine_arrow_25mg_ml_notice": {
     "drug_id": "DZ-0695",
     "dci": "CLARITHROMYCINE",

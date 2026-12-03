@@ -1,6 +1,8 @@
 import json
 from pathlib import Path
 
+from pharmeazor.extract.sections import fichiers_de_sections, nom_du_document
+
 MAX_CHARS = 700
 OVERLAP = 100
 MIN_CHARS = 80
@@ -64,10 +66,10 @@ def build_passages():
     total_documents = 0
 
     with OUT_FILE.open("w", encoding="utf-8") as output:
-        for file in sorted(SECTIONS_DIR.glob("*_sections.json")):
+        for file in fichiers_de_sections(SECTIONS_DIR):
             data = json.loads(file.read_text(encoding="utf-8"))
 
-            doc_name = data.get("document") or file.stem.removesuffix("_sections")
+            doc_name = data.get("document") or nom_du_document(file)
             meta = index.get(doc_name)
 
             if not meta:

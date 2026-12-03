@@ -5,10 +5,17 @@ from __future__ import annotations
 import re
 import unicodedata
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from ..schemas import Section
 
-__all__ = ["SectionSplit", "split_sections", "HEADING_PATTERNS"]
+__all__ = [
+    "SectionSplit",
+    "split_sections",
+    "HEADING_PATTERNS",
+    "fichiers_de_sections",
+    "nom_du_document",
+]
 
 # Accept section numbers followed by a dot, a dash, or a space.
 _NUMBER = r"(?:\d+(?:\.\d+)*[.)]?\s*[-–]?\s*)?"
@@ -254,3 +261,45 @@ def split_sections(text: str) -> SectionSplit:
         buffer.append(line)
     flush()
     return split
+
+
+#: Le mot qui separe le nom d'un document du suffixe de son fichier de sections.
+_SEPARATEUR_DE_SECTIONS = "_sections"
+
+
+def nom_du_document(fichier: Path) -> str:
+    """Le document dont ce fichier de sections porte le texte.
+
+    ``amlodipine_mibral_rcp_sections.json``           -> amlodipine_mibral_rcp
+    ``ciprofloxacine_beker_750mg_rcp_sections_corrected.json``
+                                                      -> ciprofloxacine_beker_750mg_rcp
+    """
+    tete = fichier.stem.split(_SEPARATEUR_DE_SECTIONS)[0]
+    return tete or fichier.stem
+
+
+def fichiers_de_sections(dossier: Path) -> list[Path]:
+    """Un fichier de sections par document, la version corrigee d'abord.
+
+    Mesure du 03/12/2026. Le dossier portait 66 fichiers de sections et la
+    chaine n'en voyait que 65 : les deux lecteurs cherchaient exactement
+    ``*_sections.json``, et le fichier
+
+        ciprofloxacine_beker_750mg_rcp_sections_corrected.json
+
+    ne repond pas a ce motif. C'etait le RCP OFFICIEL ALGERIEN du
+    CIPROFLOXACINE BEKER 750 mg, de rang 4, corrige a la main, ses cinq
+    rubriques pleines -- 25 463 caracteres. Le corpus ne comptait alors que
+    282 passages d'officiel algerien en tout. Un suffixe dans un nom de
+    fichier en retirait un tiers de plus, sans un mot.
+
+    Une version corrigee a la main vaut mieux que l'extraction automatique du
+    meme document : quand les deux existent, c'est elle qui est rendue.
+    """
+    par_document: dict[str, Path] = {}
+    for fichier in sorted(dossier.glob(f"*{_SEPARATEUR_DE_SECTIONS}*.json")):
+        document = nom_du_document(fichier)
+        corrige = "corrected" in fichier.stem or "corrige" in fichier.stem
+        if document not in par_document or corrige:
+            par_document[document] = fichier
+    return [par_document[d] for d in sorted(par_document)]
