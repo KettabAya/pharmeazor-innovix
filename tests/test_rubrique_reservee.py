@@ -188,6 +188,48 @@ class TestCompleterLaRubrique:
             completer_la_rubrique(retenus, candidats, "contre_indications", 5) is retenus
         )
 
+    def test_le_document_du_produit_demande_passe_devant_un_rang_superieur(self):
+        """Le cas mesure le 03/12/2026 sur << indications du BIOPAMOX >>.
+
+        Le corpus porte 36 passages d'indications du BIOPAMOX, algeriens, de
+        la source pharmnet, de rang 1. La recherche rendait des notices
+        francaises de rang 2 -- sur d'AUTRES marques d'amoxicilline. Classer
+        par le rang seul gardait les notices etrangeres et laissait dehors le
+        document algerien du produit demande : le systeme refusait de repondre
+        a une question a laquelle le corpus repond.
+
+        << etrangeres : complement, jamais substitut >>.
+        """
+        retenus = [_p(f"fr{i}", "indications", autorite=2, drug="") for i in range(5)]
+        candidats = [_p("dz", "indications", autorite=1, drug="DZ-0752")]
+        sortie = completer_la_rubrique(
+            retenus, candidats, "indications", 5, ["DZ-0752"]
+        )
+        assert sortie[0]["passage_id"] == "dz"
+
+    def test_les_passages_etrangers_restent_derriere(self):
+        # Complement, pas substitut : rien n'est retire de la rubrique.
+        retenus = [_p(f"fr{i}", "indications", autorite=2, drug="") for i in range(4)]
+        candidats = [_p("dz", "indications", autorite=1, drug="DZ-0752")]
+        sortie = completer_la_rubrique(
+            retenus, candidats, "indications", 5, ["DZ-0752"]
+        )
+        assert [p["passage_id"] for p in sortie] == ["dz", "fr0", "fr1", "fr2", "fr3"]
+
+    def test_entre_documents_du_meme_produit_le_rang_tranche(self):
+        retenus = [_p("bas", "indications", autorite=1, drug="DZ-0752")]
+        candidats = [_p("haut", "indications", autorite=4, drug="DZ-0752")]
+        sortie = completer_la_rubrique(
+            retenus, candidats, "indications", 5, ["DZ-0752"]
+        )
+        assert [p["passage_id"] for p in sortie[:2]] == ["haut", "bas"]
+
+    def test_sans_identifiant_demande_le_rang_tranche_comme_avant(self):
+        retenus = [_p("fr", "indications", autorite=2, drug="")]
+        candidats = [_p("dz", "indications", autorite=4, drug="DZ-0752")]
+        sortie = completer_la_rubrique(retenus, candidats, "indications", 5)
+        assert sortie[0]["passage_id"] == "dz"
+
     def test_la_reponse_ne_depasse_jamais_le_nombre_demande(self):
         retenus = [_p(str(i), "posologie") for i in range(5)]
         candidats = [_p(f"ci{i}", "contre_indications") for i in range(4)]

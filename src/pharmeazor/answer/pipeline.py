@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime as _dt
 import json
 import unicodedata
+from collections.abc import Sequence
 from functools import lru_cache
 from pathlib import Path
 
@@ -12,6 +13,7 @@ from pharmeazor.collect.registry import SOURCES_EQUIVALENTES, SourceRegistry
 from pharmeazor.normalize.substance import parse_inn
 from pharmeazor.registry import (
     interactions_of,
+    noms_dans,
     resolve_dci,
     resolve_drug_ids,
     sans_dosage,
@@ -200,17 +202,41 @@ def passages_de_la_rubrique(
 ) -> list[dict]:
     """Les passages de ce produit qui appartiennent a la rubrique demandee.
 
-    Classes par rang d'autorite decroissant, ce qui applique la regle du
-    projet a la lettre : l'officiel algerien d'abord, l'etranger en
-    complement et jamais en substitut.
+    Classes par :func:`_rang_pour_la_rubrique`, ce qui applique la regle du
+    projet a la lettre : le document algerien du produit demande d'abord,
+    l'etranger en complement et jamais en substitut.
     """
     trouves = [
         p
         for p in by_id.values()
         if p.get("section_type") == rubrique and _concerne(p, drug_ids, substances)
     ]
-    trouves.sort(key=lambda p: -_autorite_de(p))
+    trouves.sort(key=lambda p: _rang_pour_la_rubrique(p, drug_ids), reverse=True)
     return trouves
+
+
+def _rang_pour_la_rubrique(passage: dict, drug_ids: Sequence[str]) -> tuple[int, int]:
+    """Ce qui classe deux passages de la rubrique demandee.
+
+    Le rang d'autorite seul ne suffit pas. Mesure du 03/12/2026, sur
+    << What are the therapeutic indications of BIOPAMOX 1 g ? >> : le corpus
+    porte 36 passages d'indications du BIOPAMOX, algeriens, de la source
+    pharmnet, de rang 1. Les notices francaises retenues par la recherche
+    etaient de rang 2 -- mais elles parlent d'AUTRES marques d'amoxicilline.
+    Classer par le rang seul mettait donc le document etranger d'un autre
+    produit devant le document algerien du produit demande, et le systeme
+    refusait de repondre a une question a laquelle le corpus repond.
+
+    C'est exactement ce que l'enonce interdit : << etrangeres : complement,
+    jamais substitut >>. Le rang compare des sources qui parlent de la meme
+    chose ; il n'a jamais eu pour role de classer le document d'un autre
+    produit au-dessus de celui qu'on demande.
+
+    Alors d'abord l'identifiant du produit demande, ensuite le rang. Les
+    passages etrangers restent, derriere -- en complement.
+    """
+    porte_le_produit = str(passage.get("drug_id")) in set(drug_ids or ())
+    return (int(porte_le_produit), _autorite_de(passage))
 
 
 def completer_la_rubrique(
@@ -218,6 +244,7 @@ def completer_la_rubrique(
     candidats: list[dict],
     rubrique: str | None,
     top_k: int,
+    drug_ids: Sequence[str] = (),
 ) -> list[dict]:
     """Garantir a la rubrique demandee sa place, sans defaire la recherche.
 
@@ -244,11 +271,12 @@ def completer_la_rubrique(
     # declenchait pas, et l'unique passage d'indications du RCP officiel
     # algerien, de rang 4, restait dehors. Le modele a repondu qu'il n'avait
     # rien trouve, devant cinq notices parlant d'autres marques.
-    meilleur = _autorite_de(candidats[0])
+    meilleur = _rang_pour_la_rubrique(candidats[0], drug_ids)
     deja = [
         p
         for p in retenus
-        if p.get("section_type") == rubrique and _autorite_de(p) >= meilleur
+        if p.get("section_type") == rubrique
+        and _rang_pour_la_rubrique(p, drug_ids) >= meilleur
     ]
     manque = min(PLACES_RESERVEES, top_k) - len(deja)
     if manque <= 0:
@@ -263,10 +291,14 @@ def completer_la_rubrique(
     # ajoutes par la structure n'en ont aucun : les deux ordres ne sont pas
     # comparables. Mettre simplement les premiers devant affichait deux
     # notices francaises de rang 2 avant le RCP officiel algerien de rang 4.
-    # Dans ce groupe, c'est donc l'autorite qui ordonne -- << le rang
-    # superieur l'emporte >>.
+    # Dans ce groupe, c'est donc le produit demande puis l'autorite qui
+    # ordonnent -- << le rang superieur l'emporte >>.
     rubrique_retenue = [p for p in retenus if p.get("section_type") == rubrique]
-    groupe = sorted(rubrique_retenue + ajouts, key=lambda p: -_autorite_de(p))
+    groupe = sorted(
+        rubrique_retenue + ajouts,
+        key=lambda p: _rang_pour_la_rubrique(p, drug_ids),
+        reverse=True,
+    )
 
     autres = [p for p in retenus if p.get("section_type") != rubrique]
     place = max(0, top_k - len(groupe))
@@ -306,6 +338,7 @@ def retrieve(
             passages_de_la_rubrique(by_id, rubrique, drug_ids, substances),
             rubrique,
             top_k,
+            drug_ids,
         )
     return trouves
 
@@ -605,6 +638,13 @@ def format_answer(question: str, answer_text: str, passages: list[dict], results
 def answer(question: str) -> dict:
     extracted = extract_question(question)
     drug_names = extracted.get("drugs", []) or []
+
+    # Le modele manque parfois le nom que la question ecrit en clair, et une
+    # question sans nom resolu est traitee en silence par un pipeline sans
+    # filtre, sans complement de rubrique et quinze fois moins profond. Le
+    # catalogue algerien, lui, ecrit ces noms.
+    if not drug_names:
+        drug_names = noms_dans(question)
 
     drug_ids = resolve_drugs(drug_names)
     substances = resolve_substances(drug_names)

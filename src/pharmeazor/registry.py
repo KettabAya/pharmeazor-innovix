@@ -106,6 +106,57 @@ def _lignes_pour(name: str) -> list[dict[str, str]]:
     return sorted(trouvees, key=rang)
 
 
+#: La longueur minimale d'un nom qu'on va chercher dans une phrase.
+#:
+#: Plus court, un alias n'est plus un nom : c'est un fragment qui se retrouve
+#: dans n'importe quel mot.
+LONGUEUR_NOM_CHERCHE = 5
+
+
+@cache
+def _noms_du_catalogue() -> tuple[str, ...]:
+    """Les noms de marque et de substance du catalogue, les plus longs d'abord.
+
+    L'ordre compte : cherche « paracetamol dbf » avant « paracetamol », pour
+    qu'une phrase qui écrit le nom précis ne soit pas réduite au nom large.
+    """
+    noms = {
+        (ligne.get("alias_normalized") or "").strip().lower()
+        for ligne in _table("name_index")
+        if (ligne.get("kind") or "").lower() in ("brand", "inn")
+    }
+    return tuple(
+        sorted((n for n in noms if len(n) >= LONGUEUR_NOM_CHERCHE), key=len, reverse=True)
+    )
+
+
+def noms_dans(texte: str) -> list[str]:
+    """Les noms du catalogue qu'une phrase écrit, les plus précis d'abord.
+
+    Le modèle qui lit la question manque parfois le nom qu'elle écrit en
+    clair. Mesure du 03/12/2026 : sur « Which drug interactions are mentioned
+    for DOLIPRANE 2.4% ? », il a rendu une liste de médicaments VIDE. Et sans
+    identifiant résolu, `retrieve()` ne filtre plus, ne complète plus la
+    rubrique demandée, et sa profondeur tombe de 200 à 15 résultats. En
+    silence — la question avait l'air d'être traitée.
+
+    Le catalogue algérien, lui, écrit ces noms. Les y chercher est une lecture
+    du référentiel du projet, pas un ajustement sur les questions : aucune
+    requête n'est réécrite, aucun mot n'est ajouté à la recherche.
+
+    Le nom doit être délimité comme un mot, pour que « DOLIPRANE » ne soit pas
+    trouvé dans un mot plus long qui le contiendrait.
+    """
+    plat = (texte or "").lower()
+    trouves: list[str] = []
+    for nom in _noms_du_catalogue():
+        if any(nom in deja for deja in trouves):
+            continue
+        if re.search(rf"(?<![a-z0-9]){re.escape(nom)}(?![a-z0-9])", plat):
+            trouves.append(nom)
+    return trouves
+
+
 def resolve_drug_ids(name: str) -> list[str]:
     """Brand name or DCI -> every drug_id written that way.
 
