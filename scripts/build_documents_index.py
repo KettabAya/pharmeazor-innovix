@@ -13,6 +13,8 @@ except ImportError:
     print("pip install pyyaml", file=sys.stderr)
     sys.exit(1)
 
+from pharmeazor.schemas import Authority
+
 PROCESSED = Path("data/processed")
 SECTIONS_DIR = PROCESSED / "sections"         
 REFERENCE = Path("data/reference")
@@ -53,6 +55,56 @@ def lire_provenance(doc: str) -> dict:
         return json.loads(chemin.read_text(encoding="utf-8"))
     except (json.JSONDecodeError, OSError):
         return {}
+
+
+def source_du_document(provenance: dict, regle: dict) -> tuple[str, int]:
+    """De quelle source vient ce document, et a quel rang ?
+
+    `source_rules.yaml` etiquette par une sous-chaine du NOM du fichier :
+    tout ce qui s'appelle << _rcp >> devenait un << anpp_rcp >> d'autorite
+    maximale. Mesure du 03/12/2026 : les `.json` poses a cote des documents
+    declarent 60 fois `ansm_bdpm` / FR / INSTITUTIONAL contre 3 fois
+    `anpp_rcp` / DZ / OFFICIAL. La regle sur le nom faisait donc passer
+    3 745 passages francais pour le RCP officiel algerien, et les classait
+    au-dessus des sources algeriennes -- l'inverse de la regle du projet.
+
+    Ce que le collecteur a note l'emporte donc sur le nom du fichier. La
+    regle reste le repli, pour un document sans `.json` a cote.
+
+    Le rang declare est un nom de l'echelle du projet (<< INSTITUTIONAL >>) ou
+    un entier. Tout ce que l'echelle ne connait pas est refuse : on ne devine
+    pas un rang d'autorite.
+    """
+    nom = provenance.get("source_id") or regle["source_name"]
+
+    declare = provenance.get("authority")
+    rang = regle["authority"]
+    if isinstance(declare, str) and declare in Authority.__members__:
+        rang = int(Authority[declare])
+    elif (
+        isinstance(declare, int)
+        and not isinstance(declare, bool)
+        and declare in list(Authority)
+    ):
+        rang = declare
+
+    # Les deux rangs du haut sont algeriens par definition -- l'echelle les
+    # decrit ainsi, << registre officiel du ministere >> et << RCP valides par
+    # l'ANPP >>. Cinq documents `ansm_bdpm` francais declarent pourtant
+    # OFFICIAL dans leur `.json` : les reprendre tels quels les placait au
+    # rang 4, au-dessus de la nomenclature algerienne.
+    #
+    # `Authority.is_official_tier` porte deja l'avertissement : << a French
+    # notice registered at the OFFICIAL rank was read as Algerian and
+    # overrode the Algerian value >>. Le plafond l'applique.
+    #
+    # On ne plafonne que ce qu'on SAIT etranger : un pays inconnu laisse la
+    # regle decider, et le garde des sources signale deja la citation.
+    pays = provenance.get("country")
+    if pays and pays != "DZ" and Authority(rang).is_official_tier:
+        rang = int(Authority.INSTITUTIONAL)
+
+    return nom, rang
 
 
 def load_drugs() -> list[dict]:
@@ -195,13 +247,14 @@ def main() -> int:
             ambigus.append(f"{doc}: {restants + 1} produits portent ce nom, {drug['drug_id']} retenu")
 
         provenance = lire_provenance(doc)
+        source_name, authority = source_du_document(provenance, rule)
 
         index[doc] = {
             "drug_id": drug["drug_id"],
             "dci": drug["inn"],
             "therapeutic_class": drug["therapeutic_class"],
-            "source_name": rule["source_name"],
-            "authority": rule["authority"],
+            "source_name": source_name,
+            "authority": authority,
             "language": provenance.get("language") or rule.get("language", "fr"),
             "collected_at": provenance.get("collected_at", ""),
             "url": provenance.get("url", ""),

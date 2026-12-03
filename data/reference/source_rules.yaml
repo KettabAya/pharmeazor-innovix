@@ -1,24 +1,51 @@
+# Repli : comment etiqueter un document qui n'a PAS de provenance a cote.
+#
+# Ce fichier etiquette par une sous-chaine du NOM du fichier. Ce n'est pas une
+# preuve de provenance : << _rcp >> dit le TYPE du document, pas d'ou il vient.
+#
+# Mesure du 03/12/2026 : les 64 `.json` de `data/raw/notices/` declarent
+# `ansm_bdpm` / FR / INSTITUTIONAL 60 fois, contre `anpp_rcp` / DZ / OFFICIAL
+# 3 fois. La regle sur le nom faisait pourtant passer 3 745 passages francais
+# pour le RCP officiel algerien, et les classait au-dessus des sources
+# algeriennes -- l'inverse exact de la regle du projet, << etrangeres :
+# complement, jamais substitut >>.
+#
+# Depuis, `source_du_document()` lit d'abord le `.json` pose a cote du
+# document. Ces regles ne servent plus que de repli, quand il n'y en a pas.
+#
+# Les rangs sont ceux de `schemas.Authority`, et aucun autre :
+#   0 DISCARDED  1 PROFESSIONAL  2 INSTITUTIONAL  3 NOMENCLATURE  4 OFFICIAL
+
 - match: "_rcp"
+  # Un RCP sans provenance notee : collecte a la main, donc suppose algerien.
+  # Portait 5, un rang qui n'existe pas dans l'echelle -- invente, au-dessus
+  # de tout. Corrige le 03/12/2026.
   source_name: "anpp_rcp"
-  authority: 5
+  authority: 4            # OFFICIAL -- RCP valide par l'ANPP
   language: "fr"
 
 - match: "_notice"
   source_name: "ansm"
-  authority: 3
+  # L'ANSM est une source etrangere, et l'echelle la nomme elle-meme :
+  # INSTITUTIONAL = << ANSM Thesaurus, DailyMed, EMA -- foreign, complement
+  # only >>. Portait 3, le rang de la nomenclature officielle algerienne.
+  authority: 2            # INSTITUTIONAL -- etrangere, complement
   language: "fr"
 
 - match: "_nomenclature"
   source_name: "nomenclature_miph"
-  authority: 4
+  # Portait 4, le rang des RCP officiels.
+  authority: 3            # NOMENCLATURE -- registre officiel du ministere
   language: "fr"
 
 - match: "_dailymed"
   source_name: "dailymed"
-  authority: 3
+  # Portait 3, le rang de la nomenclature algerienne.
+  authority: 2            # INSTITUTIONAL -- etrangere
   language: "en"
 
 - match: "_pharmnet"
   source_name: "pharmnet"
-  authority: 2
+  # Portait 2, le rang des sources institutionnelles.
+  authority: 1            # PROFESSIONAL -- pratique, non officielle
   language: "fr"
