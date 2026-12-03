@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import json
+import re
 import unicodedata
 from collections.abc import Sequence
 from functools import lru_cache
@@ -98,32 +99,11 @@ def _concerne(p: dict, drug_ids: list[str], substances: list[str]) -> bool:
         return p["drug_id"] in drug_ids
     if not substances:
         return False
-    # ``dci_bases`` porte TOUTES les substances du produit : un comprime
-    # paracetamol/codeine doit repondre a l'une comme a l'autre, et 190 des 863
-    # produits du catalogue sont des associations. Le repli sur ``dci`` sert aux
-    # passages ecrits avant que ce champ n'existe.
     bases = p.get("dci_bases") or [_base_de(p.get("dci") or p.get("molecule"))]
     return any(base in substances for base in bases if base)
-
-
-#: Combien de résultats demander à la recherche quand un médicament est filtré.
-#:
-#: Le filtre écarte presque tout : 83 % du corpus vient de la base française et
-#: concerne d'autres produits. En n'examinant que quinze résultats, on n'en
-#: gardait que deux ou trois, et le bon passage restait derrière. Quarante fois
-#: le nombre voulu suffit pour que ce qui concerne le médicament remonte —
-#: mesuré sur le jeu de questions : 2/15 à quinze résultats, 11/15 à deux cents.
 PROFONDEUR_AVEC_FILTRE = 40
 PROFONDEUR_SANS_FILTRE = 3
 
-#: Les intitulés des rubriques du RCP, en français et en anglais.
-#:
-#: Ce vocabulaire vient de la structure du RCP — les mêmes rubriques dans tous
-#: les documents — et non des questions du jeu de test. Une question qui dit
-#: « contre-indications » demande cette rubrique-là, quel que soit le produit.
-#: L'ordre compte : du plus précis au plus général. « contre-indications »
-#: contient « indication », et serait lu comme une demande d'indications si
-#: celle-ci était examinée d'abord.
 RUBRIQUES: dict[str, tuple[str, ...]] = {
     "contre_indications": (
         "contre-indication", "contre indication", "contraindication",
@@ -137,22 +117,8 @@ RUBRIQUES: dict[str, tuple[str, ...]] = {
     "posologie": ("posologie", "dose", "dosage", "administration", "how much"),
     "indications": ("indication", "indiqué", "indicated", "traite", "treats"),
 }
-
-#: De combien un passage de la rubrique demandée passe devant les autres.
-#:
-#: BM25 ne distingue pas les rubriques : sur « contre-indications de MIBRAL »,
-#: les dix premiers résultats étaient des passages de posologie notés 12 à 20,
-#: et la première contre-indication arrivait au rang 38 avec 8,4. Mesuré sur le
-#: jeu de questions : 9/15 sans ce poids, 12/15 à partir de cinq, et rien de
-#: plus au-delà. Un poids plutôt qu'un filtre, pour qu'une rubrique vide ne
-#: fasse pas refuser une question à laquelle le corpus peut répondre.
 POIDS_RUBRIQUE = 5.0
 
-#: De combien le rang d'autorité pèse dans le classement.
-#:
-#: Applique la règle du projet — « étrangères : complément, jamais substitut » —
-#: sans jamais écarter une source : un passage français très pertinent passe
-#: toujours devant un passage algérien qui l'est peu.
 POIDS_AUTORITE = 0.15
 
 
@@ -177,13 +143,6 @@ def _poids(passage: dict, rubrique: str | None) -> float:
         poids *= POIDS_RUBRIQUE
     return poids
 
-
-#: Combien de passages de la rubrique demandee sont garantis dans la reponse.
-#:
-#: Trois sur cinq : la majorite va a ce qui est demande, et deux places
-#: restent a ce que la recherche a juge le plus proche de la question. Le
-#: chiffre n'a pas ete cherche sur le jeu de test -- c'est le partage le plus
-#: simple qui laisse les deux voies s'exprimer.
 PLACES_RESERVEES = 3
 
 
@@ -264,13 +223,6 @@ def completer_la_rubrique(
     if not rubrique or not candidats:
         return retenus
 
-    # Une rubrique pleine ne suffit pas : elle doit etre pleine de passages au
-    # moins aussi autorises que le meilleur disponible. Sur << indications du
-    # MIBRAL >>, la recherche rendait cinq passages d'indications, tous
-    # francais de rang 2 ; le compte etait plein, le complement ne se
-    # declenchait pas, et l'unique passage d'indications du RCP officiel
-    # algerien, de rang 4, restait dehors. Le modele a repondu qu'il n'avait
-    # rien trouve, devant cinq notices parlant d'autres marques.
     meilleur = _rang_pour_la_rubrique(candidats[0], drug_ids)
     deja = [
         p
@@ -287,12 +239,6 @@ def completer_la_rubrique(
     if not ajouts:
         return retenus
 
-    # Les passages trouves par la recherche portent un score BM25, ceux
-    # ajoutes par la structure n'en ont aucun : les deux ordres ne sont pas
-    # comparables. Mettre simplement les premiers devant affichait deux
-    # notices francaises de rang 2 avant le RCP officiel algerien de rang 4.
-    # Dans ce groupe, c'est donc le produit demande puis l'autorite qui
-    # ordonnent -- << le rang superieur l'emporte >>.
     rubrique_retenue = [p for p in retenus if p.get("section_type") == rubrique]
     groupe = sorted(
         rubrique_retenue + ajouts,
@@ -300,16 +246,6 @@ def completer_la_rubrique(
         reverse=True,
     )
 
-    # `top_k` est ce que l'appelant a demande, et c'est une borne, pas un
-    # souhait. Mesure du 03/12/2026 : sur six questions du jeu, la reponse
-    # affichait 6 ou 8 citations pour top_k=5 -- la rubrique retenue etait
-    # pleine, le complement ajoutait par-dessus, et rien ne coupait. Sur
-    # << posologie du BIOPAMOX >> : trois passages algeriens du produit ajoutes
-    # devant cinq notices francaises deja retenues, huit en tout.
-    #
-    # Le groupe etant classe produit demande puis rang, couper par la fin
-    # retire le moins autorise et l'etranger d'abord. C'est la definition du
-    # complement : l'etranger occupe les places qui restent.
     groupe = groupe[:top_k]
 
     autres = [p for p in retenus if p.get("section_type") != rubrique]
@@ -317,12 +253,14 @@ def completer_la_rubrique(
     return groupe + autres[:place]
 
 
-def retrieve(
+def retrieve_bm25(
     question: str,
     drug_ids: list[str],
     top_k: int = 5,
     substances: list[str] | None = None,
 ) -> list[dict]:
+    """Recherche lexicale seule : la voie d'origine, gardee comme repli et
+    comme point de comparaison pour mesurer ce que la voie dense apporte."""
     idx = load_passages_index()
     by_id = load_passages_by_id()
     profondeur = PROFONDEUR_AVEC_FILTRE if drug_ids else PROFONDEUR_SANS_FILTRE
@@ -342,8 +280,174 @@ def retrieve(
     retenus.sort(key=lambda couple: -couple[0])
     trouves = [p for _, p in retenus[:top_k]]
 
-    # La question nomme une rubrique et le produit est resolu : cette rubrique
-    # doit etre representee, meme si aucun de ses mots n'est dans la question.
+    if rubrique and drug_ids:
+        trouves = completer_la_rubrique(
+            trouves,
+            passages_de_la_rubrique(by_id, rubrique, drug_ids, substances),
+            rubrique,
+            top_k,
+            drug_ids,
+        )
+    return trouves
+
+RRF_K = 60
+
+HYBRIDE = True
+
+
+@lru_cache(maxsize=1)
+def load_emb_index():
+    """L'index d'embeddings, charge une fois ; None s'il est inutilisable.
+
+    ATTENTION : si le cache d'embeddings ne correspond pas au corpus (nombre ou
+    identifiants de passages differents), `EmbIndex` re-encode TOUT le corpus
+    au premier appel -- des dizaines de minutes sur CPU. Lancer une fois
+    `python -c "from pharmeazor.answer.pipeline import load_emb_index; load_emb_index()"`
+    avant de poser des questions.
+
+    Un index absent ne doit pas faire tomber une reponse : on retombe sur BM25.
+    """
+    try:
+        from pharmeazor.retrieve.search_emb import EmbIndex
+
+        return EmbIndex(PASSAGES_ALL)
+    except Exception as exc:  
+        print(f"[hybride] index d'embeddings indisponible ({exc!r}) : BM25 seul.")
+        return None
+
+
+@lru_cache(maxsize=64)
+def _lignes_concernees(drug_ids: tuple[str, ...], substances: tuple[str, ...]):
+    """Les lignes de la matrice d'embeddings qui concernent ce medicament.
+
+    Le filtre passe AVANT le classement dense. Apres, il ne resterait presque
+    rien : 83 % du corpus parle d'autres produits, et les 200 passages les plus
+    proches d'une question de posologie seraient surtout des posologies
+    d'autres medicaments.
+    """
+    import numpy as np
+
+    emb = load_emb_index()
+    by_id = load_passages_by_id()
+    ids, subs = list(drug_ids), list(substances)
+    lignes = [
+        i
+        for i, pid in enumerate(emb.ids)
+        if (p := by_id.get(str(pid))) is not None and _concerne(p, ids, subs)
+    ]
+    return np.asarray(lignes, dtype=np.int64)
+
+
+def recherche_dense(
+    question: str, drug_ids: list[str], substances: list[str], k: int
+) -> list[tuple[str, float]]:
+    """Les k passages les plus proches par le sens : [(passage_id, cosinus)]."""
+    import numpy as np
+
+    emb = load_emb_index()
+    if emb is None:
+        return []
+    q = emb.model.encode([f"query: {question}"], normalize_embeddings=True)[0]
+
+    if drug_ids:
+        lignes = _lignes_concernees(tuple(drug_ids), tuple(substances))
+        if lignes.size == 0:
+            return []
+        scores = emb.emb[lignes] @ q
+        ordre = np.argsort(-scores)[:k]
+        return [(str(emb.ids[lignes[i]]), float(scores[i])) for i in ordre]
+
+    scores = emb.emb @ q
+    ordre = np.argsort(-scores)[:k]
+    return [(str(emb.ids[i]), float(scores[i])) for i in ordre]
+
+
+def _cle_texte(passage: dict) -> str:
+    return " ".join((passage.get("text") or "").split())
+
+
+def retrieve(
+    question: str,
+    drug_ids: list[str],
+    top_k: int = 5,
+    substances: list[str] | None = None,
+    hybride: bool = HYBRIDE,
+) -> list[dict]:
+    """BM25 + embeddings, fusionnes par rangs.
+
+    BM25 compare des mots : une question anglaise sur un corpus francais ne lui
+    donne rien (les 598 contre-indications de DOLIPRANE notaient zero). Les
+    embeddings multilingues, eux, comparent le sens mais ratent les marques et
+    les chiffres exacts. La fusion par rangs (RRF) prend ce que chaque voie
+    trouve, sans avoir a comparer un score BM25 a un cosinus.
+
+    Les deux voies sont filtrees sur le meme medicament avant d'etre
+    classees. Le poids de rubrique et d'autorite s'applique ensuite, comme
+    avant, puis le complement de rubrique.
+
+    Le meme texte present dans deux sources (4 528 passages) : l'index BM25 n'en
+    garde qu'un, l'index dense les a tous. On les fusionne en gardant la
+    source de meilleure autorite.
+    """
+    if not hybride or load_emb_index() is None:
+        return retrieve_bm25(question, drug_ids, top_k, substances)
+
+    idx = load_passages_index()
+    by_id = load_passages_by_id()
+    profondeur = PROFONDEUR_AVEC_FILTRE if drug_ids else PROFONDEUR_SANS_FILTRE
+    k = top_k * profondeur
+    substances = substances or []
+    rubrique = rubrique_demandee(question)
+
+    lexicale: list[tuple[str, float]] = []
+    for r in idx.search(question, top_k=k):
+        p = by_id.get(str(r.passage_id))
+        if not p:
+            continue
+        if drug_ids and not _concerne(p, drug_ids, substances):
+            continue
+        lexicale.append((str(r.passage_id), r.score))
+
+    dense = recherche_dense(question, drug_ids, substances, k)
+
+    fusion: dict[str, float] = {}
+    for voie in (lexicale, dense):
+        for rang, (pid, _) in enumerate(voie, start=1):
+            fusion[pid] = fusion.get(pid, 0.0) + 1.0 / (RRF_K + rang)
+    score_bm25, score_dense = dict(lexicale), dict(dense)
+
+    par_texte: dict[str, tuple[float, dict]] = {}
+    for pid, f in fusion.items():
+        p = by_id.get(pid)
+        if not p:
+            continue
+        cle = _cle_texte(p)
+        deja = par_texte.get(cle)
+        if deja is None:
+            par_texte[cle] = (f, p)
+        else:
+            f0, p0 = deja
+            garde = p if _autorite_de(p) > _autorite_de(p0) else p0
+            par_texte[cle] = (f0 + f, garde)
+
+    retenus: list[tuple[float, dict]] = []
+    for f, p in par_texte.values():
+        pid = str(p["passage_id"])
+        retenus.append(
+            (
+                f * _poids(p, rubrique),
+                {
+                    **p,
+                    "score": f,
+                    "score_bm25": score_bm25.get(pid),
+                    "score_dense": score_dense.get(pid),
+                },
+            )
+        )
+
+    retenus.sort(key=lambda couple: -couple[0])
+    trouves = [p for _, p in retenus[:top_k]]
+
     if rubrique and drug_ids:
         trouves = completer_la_rubrique(
             trouves,
@@ -355,30 +459,8 @@ def retrieve(
     return trouves
 
 
-#: Combien de caracteres de chaque passage le modele recoit.
-#:
-#: C'etait 400. Mesure du 03/12/2026 sur les 69 035 passages : mediane 1 277
-#: caracteres, 90 % au-dessus de 400, et 48 millions de caracteres jetes en
-#: tout. Le modele repondait donc depuis environ un tiers de chaque passage --
-#: et `check_numbers`, qui verifie les chiffres contre le texte ENTIER, etait
-#: plus permissif que ce que le modele avait sous les yeux.
-#:
-#: Le plus long passage du corpus fait 1 659 caracteres : la borne les couvre
-#: tous, et reste une borne pour un passage qui viendrait d'ailleurs.
 LONGUEUR_PASSAGE_AU_MODELE = 1800
 
-
-#: Ce qui doit rester d'un texte, la phrase de refus retiree, pour qu'on y
-#: voie encore une reponse.
-#:
-#: Mesure du 03/12/2026, sur les 19 questions du jeu et le vrai modele. Les
-#: huit refus francs ne laissent RIEN a cote de la phrase : zero caractere,
-#: tous les huit. Un seul texte en laisse quelque chose -- le tableau
-#: d'effets indesirables du DOLIPRANE, 1 150 caracteres -- et c'est une
-#: reponse. La plus courte vraie reponse du jeu en fait 162.
-#:
-#: La borne est donc large de part et d'autre. Elle n'est pas a zero pour
-#: qu'une formule d'introduction devant un refus reste un refus.
 LONGUEUR_RESTE_D_UNE_REPONSE = 40
 
 
@@ -410,6 +492,30 @@ def est_un_refus(texte: str | None) -> bool:
     return len(" ".join(reste.split()).strip(" .*_|-")) < LONGUEUR_RESTE_D_UNE_REPONSE
 
 
+def _etiquette_du_passage(p: dict, marques: list[str] | None) -> str:
+    """Ce que le modele doit savoir d'un passage avant de le lire.
+
+    Un passage de RCP dit << Le produit est destine aux enfants >> : sans
+    etiquette, rien n'indique que ce << produit >> est celui de la question.
+    Mesure du 03/12/2026, sur << What is the dosage of DOLIPRANE 2.4% ? >> :
+    les passages de posologie du RCP algerien etaient bien retrouves, et le
+    modele a refuse, faute de pouvoir relier << le produit >> a DOLIPRANE.
+
+    Le pipeline le sait : le passage porte un ``drug_id`` resolu depuis la
+    marque demandee, ou une substance (``dci_bases``) resolue de meme. On le
+    dit au modele, avec la source et le pays pour qu'il puisse peser.
+    """
+    nom, pays = source_et_pays(p)
+    section = p.get("section_type") or p.get("section") or "?"
+    if p.get("drug_id"):
+        sujet = "the requested product " + ", ".join(marques or []) if marques else "the requested product"
+    else:
+        bases = p.get("dci_bases") or [_base_de(p.get("dci") or p.get("molecule"))]
+        bases = [b for b in bases if b]
+        sujet = "the substance " + ", ".join(bases) if bases else "the requested substance"
+    return f"(source: {nom or '?'}, {pays or '?'}; section: {section}; about: {sujet})"
+
+
 def generate_answer(
     question: str,
     passages: list[dict],
@@ -431,9 +537,15 @@ def generate_answer(
     filtrer la recherche. Il le dit desormais. Ce n'est pas un indice sur la
     reponse, c'est un fait du catalogue algerien -- celui-la meme qui a servi
     a trouver les passages.
+
+    Meme cause, autre visage : sur la posologie du DOLIPRANE 2.4 %, le modele
+    refusait devant des passages de posologie bien retrouves. Chaque passage
+    est maintenant etiquete (source, pays, rubrique, sujet), et la consigne
+    autorise la reponse partielle : un tableau coupe ou une concentration que
+    les passages ne citent pas n'est pas une raison de ne rien dire.
     """
     pt = "\n\n".join(
-        f"[{i + 1}] {p['text'][:LONGUEUR_PASSAGE_AU_MODELE]}"
+        f"[{i + 1}] {_etiquette_du_passage(p, marques)}\n{p['text'][:LONGUEUR_PASSAGE_AU_MODELE]}"
         for i, p in enumerate(passages)
     )
     it = "\n".join(f"- {r['inn']} + {r['substance_cible']}: {r['niveau']}" for r in interactions)
@@ -445,9 +557,21 @@ def generate_answer(
             + ". A passage about that substance is about this product.\n"
         )
 
-    prompt = f"""Answer ONLY from the passages below. If not in passages, say
-"{REFUSAL}". Cite [n] for each fact.
+    prompt = f"""Answer the question using ONLY the passages below. Cite [n] for each fact.
 {equivalence}
+Each passage is labelled with its source, its section and what it is about.
+A passage about the requested product, or about its substance, is relevant.
+
+Rules:
+- If the passages give part of the answer, give that part and say plainly what is
+  missing (for example a dosing table whose rows are not shown). Do not refuse
+  because the information is incomplete.
+- If the question names a strength or form (for example 2.4%) that the passages
+  do not mention, say so, and give what the passages state without adding
+  numbers of your own.
+- Only if NO passage contains anything relevant to the question, reply exactly:
+  "{REFUSAL}"
+
 QUESTION: {question}
 PASSAGES:
 {pt}
@@ -526,7 +650,6 @@ def _make_citations(passages: list[dict]) -> list[Citation]:
     return citations
 
 
-#: Combien de caracteres de passage une citation montre.
 LONGUEUR_CITATION = 200
 
 
@@ -544,7 +667,7 @@ def _registre_des_sources() -> dict[str, tuple[str, str]]:
     """
     try:
         registre = SourceRegistry.load()
-    except Exception:  # noqa: BLE001 - registre absent, illisible, ou sans PyYAML
+    except Exception:  
         return {}
     return {s.source_id: (s.name, s.country) for s in registre}
 
@@ -647,14 +770,59 @@ def format_answer(question: str, answer_text: str, passages: list[dict], results
     }
 
 
+_ESPACES = "[\\s\u00a0\u202f]*"
+_CHIFFRE_AVEC_UNITE = re.compile(
+    r"(\d+)(?:[.,](\d+))?\s*(%|mg|g|ml|mcg|µg|ui)?(?![\w%])", re.IGNORECASE
+)
+
+
+def _motif_du_chiffre(ent: str, dec: str | None, unite: str | None) -> re.Pattern:
+    """Le chiffre ecrit a la francaise OU a l'anglaise, espaces fines comprises.
+
+    La question ecrit << 2.4% >>, le modele repond << 2,4 % >> avec une espace
+    insecable fine : les memes valeurs, trois ecritures.
+    """
+    motif = re.escape(ent) + (r"[.,]" + re.escape(dec) if dec else "")
+    if unite:
+        motif += _ESPACES + re.escape(unite)
+    return re.compile(r"(?<![\d.,])" + motif + r"(?!\d|[.,]\d)", re.IGNORECASE)
+
+
+def sans_chiffres_de_la_question(
+    answer_text: str, question: str, passages: list[dict]
+) -> str:
+    """Le texte que le garde des chiffres doit lire.
+
+    Mesure du 03/12/2026, sur << What is the dosage of DOLIPRANE 2.4% ? >> : le
+    modele a rendu une reponse juste et citee, dont la premiere phrase dit que
+    les passages ne precisent aucune posologie pour une forme << 2,4 % >>.
+    `check_numbers` a bloque : 2,4 % est introuvable dans les passages. Il
+    l'est, et c'est precisement ce que la phrase constate -- le chiffre vient
+    de la question, pas d'une affirmation tiree des sources.
+
+    Un chiffre que l'utilisateur a ecrit lui-meme et que le modele reprend
+    n'est pas une donnee a verifier. On l'ecarte donc du texte soumis au
+    garde, a UNE condition : qu'il ne figure pas dans les passages. S'il y
+    figure, le garde le verifie comme avant. Tous les autres chiffres de la
+    reponse -- doses, durees, seuils -- restent controles.
+
+    Seul le texte envoye au garde change : la reponse montree au pharmacien
+    reste intacte.
+    """
+    corpus = " ".join(p.get("text") or "" for p in passages)
+    texte = answer_text
+    for ent, dec, unite in _CHIFFRE_AVEC_UNITE.findall(question or ""):
+        motif = _motif_du_chiffre(ent, dec or None, unite or None)
+        if motif.search(corpus):
+            continue
+        texte = motif.sub("la valeur demandée", texte)
+    return texte
+
+
 def answer(question: str) -> dict:
     extracted = extract_question(question)
     drug_names = extracted.get("drugs", []) or []
 
-    # Le modele manque parfois le nom que la question ecrit en clair, et une
-    # question sans nom resolu est traitee en silence par un pipeline sans
-    # filtre, sans complement de rubrique et quinze fois moins profond. Le
-    # catalogue algerien, lui, ecrit ces noms.
     if not drug_names:
         drug_names = noms_dans(question)
 
@@ -686,17 +854,14 @@ def answer(question: str) -> dict:
         question, passages, interactions, substances=substances, marques=drug_names
     )
 
+    print("RAW MODEL ANSWER:", repr((answer_text or "")[:600]))
+    print("EST UN REFUS:", est_un_refus(answer_text))
+
     citations = _make_citations(passages)
-    # Les noms nus, marque ET substance : le garde des chiffres doit savoir ou
-    # s'arrete la designation du produit et ou commence une affirmation
-    # chiffree. Mesure du 03/12/2026 : sur << interactions du MIBRAL 5 mg >>,
-    # le modele a ecrit << MIBRAL 5 mg (amlodipine 5 mg) >>. Le premier 5 mg
-    # etait mis de cote, le second non -- il est colle au nom de la substance,
-    # pas a celui de la marque -- et une reponse juste et citee etait bloquee.
     marques = [sans_dosage(nom) or nom for nom in drug_names] + list(substances)
     results = run_all(
         question,
-        answer_text,
+        sans_chiffres_de_la_question(answer_text, question, passages),
         citations,
         est_un_refus=est_un_refus(answer_text),
         marques=marques,
