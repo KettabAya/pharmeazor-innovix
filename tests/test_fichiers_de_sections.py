@@ -42,18 +42,17 @@ class TestNomDuDocument:
     def test_un_fichier_corrige(self):
         from pathlib import Path
 
-        assert nom_du_document(
-            Path("ciprofloxacine_beker_750mg_rcp_sections_corrected.json")
-        ) == "ciprofloxacine_beker_750mg_rcp"
+        assert (
+            nom_du_document(Path("ciprofloxacine_beker_750mg_rcp_sections_corrected.json"))
+            == "ciprofloxacine_beker_750mg_rcp"
+        )
 
 
 class TestFichiersDeSections:
     @staticmethod
     def _ecrire(dossier, nom, texte="x"):
         chemin = dossier / nom
-        chemin.write_text(
-            json.dumps({"sections": {"indications": texte}}), encoding="utf-8"
-        )
+        chemin.write_text(json.dumps({"sections": {"indications": texte}}), encoding="utf-8")
         return chemin
 
     def test_un_fichier_corrige_est_lu(self, tmp_path):

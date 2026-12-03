@@ -101,17 +101,27 @@ def _concerne(p: dict, drug_ids: list[str], substances: list[str]) -> bool:
         return False
     bases = p.get("dci_bases") or [_base_de(p.get("dci") or p.get("molecule"))]
     return any(base in substances for base in bases if base)
+
+
 PROFONDEUR_AVEC_FILTRE = 40
 PROFONDEUR_SANS_FILTRE = 3
 
 RUBRIQUES: dict[str, tuple[str, ...]] = {
     "contre_indications": (
-        "contre-indication", "contre indication", "contraindication",
-        "ne pas utiliser", "must not", "should not take",
+        "contre-indication",
+        "contre indication",
+        "contraindication",
+        "ne pas utiliser",
+        "must not",
+        "should not take",
     ),
     "effets_indesirables": (
-        "effet indésirable", "effets indésirables", "side effect",
-        "adverse", "undesirable", "secondaire",
+        "effet indésirable",
+        "effets indésirables",
+        "side effect",
+        "adverse",
+        "undesirable",
+        "secondaire",
     ),
     "interactions": ("interaction", "autres médicaments", "other medicines", "association"),
     "posologie": ("posologie", "dose", "dosage", "administration", "how much"),
@@ -142,6 +152,7 @@ def _poids(passage: dict, rubrique: str | None) -> float:
     if rubrique and passage.get("section_type") == rubrique:
         poids *= POIDS_RUBRIQUE
     return poids
+
 
 PLACES_RESERVEES = 3
 
@@ -227,8 +238,7 @@ def completer_la_rubrique(
     deja = [
         p
         for p in retenus
-        if p.get("section_type") == rubrique
-        and _rang_pour_la_rubrique(p, drug_ids) >= meilleur
+        if p.get("section_type") == rubrique and _rang_pour_la_rubrique(p, drug_ids) >= meilleur
     ]
     manque = min(PLACES_RESERVEES, top_k) - len(deja)
     if manque <= 0:
@@ -290,6 +300,7 @@ def retrieve_bm25(
         )
     return trouves
 
+
 RRF_K = 60
 
 HYBRIDE = True
@@ -311,7 +322,7 @@ def load_emb_index():
         from pharmeazor.retrieve.search_emb import EmbIndex
 
         return EmbIndex(PASSAGES_ALL)
-    except Exception as exc:  
+    except Exception as exc:
         print(f"[hybride] index d'embeddings indisponible ({exc!r}) : BM25 seul.")
         return None
 
@@ -508,7 +519,11 @@ def _etiquette_du_passage(p: dict, marques: list[str] | None) -> str:
     nom, pays = source_et_pays(p)
     section = p.get("section_type") or p.get("section") or "?"
     if p.get("drug_id"):
-        sujet = "the requested product " + ", ".join(marques or []) if marques else "the requested product"
+        sujet = (
+            "the requested product " + ", ".join(marques or [])
+            if marques
+            else "the requested product"
+        )
     else:
         bases = p.get("dci_bases") or [_base_de(p.get("dci") or p.get("molecule"))]
         bases = [b for b in bases if b]
@@ -553,7 +568,10 @@ def generate_answer(
     equivalence = ""
     if substances and marques:
         equivalence = (
-            "\nThe brand " + ", ".join(marques) + " contains " + ", ".join(substances)
+            "\nThe brand "
+            + ", ".join(marques)
+            + " contains "
+            + ", ".join(substances)
             + ". A passage about that substance is about this product.\n"
         )
 
@@ -667,7 +685,7 @@ def _registre_des_sources() -> dict[str, tuple[str, str]]:
     """
     try:
         registre = SourceRegistry.load()
-    except Exception:  
+    except Exception:
         return {}
     return {s.source_id: (s.name, s.country) for s in registre}
 
@@ -678,9 +696,7 @@ def _est_un_identifiant(valeur: str) -> bool:
     Un identifiant est declare au registre, ou traduit par la table des
     equivalences. Tout le reste est pris pour un nom.
     """
-    return bool(valeur) and (
-        valeur in SOURCES_EQUIVALENTES or valeur in _registre_des_sources()
-    )
+    return bool(valeur) and (valeur in SOURCES_EQUIVALENTES or valeur in _registre_des_sources())
 
 
 def source_et_pays(passage: dict) -> tuple[str, str]:
@@ -788,9 +804,7 @@ def _motif_du_chiffre(ent: str, dec: str | None, unite: str | None) -> re.Patter
     return re.compile(r"(?<![\d.,])" + motif + r"(?!\d|[.,]\d)", re.IGNORECASE)
 
 
-def sans_chiffres_de_la_question(
-    answer_text: str, question: str, passages: list[dict]
-) -> str:
+def sans_chiffres_de_la_question(answer_text: str, question: str, passages: list[dict]) -> str:
     """Le texte que le garde des chiffres doit lire.
 
     Mesure du 03/12/2026, sur << What is the dosage of DOLIPRANE 2.4% ? >> : le

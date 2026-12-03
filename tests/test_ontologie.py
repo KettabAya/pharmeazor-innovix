@@ -74,13 +74,27 @@ class TestLaProvenanceEstObligatoire:
     def test_le_message_dit_ce_qui_manque(self, graphe):
         """En peuplant 1 510 aretes, savoir laquelle manquait vaut mieux qu'un echec nu."""
         with pytest.raises(ProvenanceManquante, match="il manque pays"):
-            ajouter_arete(graphe, CONTIENT, DOLIPRANE, PARACETAMOL,
-                          source="nomenclature", autorite=Authority.NOMENCLATURE, pays="   ")
+            ajouter_arete(
+                graphe,
+                CONTIENT,
+                DOLIPRANE,
+                PARACETAMOL,
+                source="nomenclature",
+                autorite=Authority.NOMENCLATURE,
+                pays="   ",
+            )
 
     def test_avec_sa_provenance_l_arete_entre(self, graphe):
-        ajouter_arete(graphe, CONTIENT, DOLIPRANE, PARACETAMOL,
-                      source="nomenclature", autorite=Authority.NOMENCLATURE, pays="dz",
-                      strength="500MG")
+        ajouter_arete(
+            graphe,
+            CONTIENT,
+            DOLIPRANE,
+            PARACETAMOL,
+            source="nomenclature",
+            autorite=Authority.NOMENCLATURE,
+            pays="dz",
+            strength="500MG",
+        )
         _, _, donnees = next(iter(graphe.edges(data=True)))
         assert donnees["type"] == CONTIENT
         assert donnees["pays"] == "DZ", "le pays est normalise en majuscules"
@@ -88,8 +102,9 @@ class TestLaProvenanceEstObligatoire:
         assert donnees["strength"] == "500MG", "les attributs libres sont conserves"
 
     def test_un_rang_donne_en_entier_devient_une_autorite(self, graphe):
-        ajouter_arete(graphe, CONTIENT, DOLIPRANE, PARACETAMOL,
-                      source="nomenclature", autorite=3, pays="DZ")
+        ajouter_arete(
+            graphe, CONTIENT, DOLIPRANE, PARACETAMOL, source="nomenclature", autorite=3, pays="DZ"
+        )
         _, _, donnees = next(iter(graphe.edges(data=True)))
         assert donnees["autorite"] is Authority.NOMENCLATURE
 
@@ -103,8 +118,7 @@ class TestLesNoeudsDoiventExister:
         graphe se couperait en deux en silence. Ici il proteste.
         """
         with pytest.raises(ValueError, match="noeud inconnu"):
-            ajouter_arete(graphe, CONTIENT, DOLIPRANE, cle(SUBSTANCE, "paracetamol"),
-                          **PROVENANCE)
+            ajouter_arete(graphe, CONTIENT, DOLIPRANE, cle(SUBSTANCE, "paracetamol"), **PROVENANCE)
 
     def test_un_noeud_sans_identifiant_est_refuse(self):
         with pytest.raises(ValueError, match="sans identifiant"):
@@ -126,10 +140,26 @@ class TestLIdentiteDesNoeuds:
 class TestPlusieursAretesEntreDeuxNoeuds:
     def test_deux_interactions_entre_les_memes_substances_sont_gardees(self, graphe):
         """Un graphe simple en perdrait une : deux risques distincts, deux sources."""
-        ajouter_arete(graphe, INTERAGIT_AVEC, PARACETAMOL, ASPIRINE,
-                      source="ANSM", autorite=Authority.PROFESSIONAL, pays="FR", niveau=2)
-        ajouter_arete(graphe, INTERAGIT_AVEC, PARACETAMOL, ASPIRINE,
-                      source="RCP ANPP", autorite=Authority.OFFICIAL, pays="DZ", niveau=4)
+        ajouter_arete(
+            graphe,
+            INTERAGIT_AVEC,
+            PARACETAMOL,
+            ASPIRINE,
+            source="ANSM",
+            autorite=Authority.PROFESSIONAL,
+            pays="FR",
+            niveau=2,
+        )
+        ajouter_arete(
+            graphe,
+            INTERAGIT_AVEC,
+            PARACETAMOL,
+            ASPIRINE,
+            source="RCP ANPP",
+            autorite=Authority.OFFICIAL,
+            pays="DZ",
+            niveau=4,
+        )
         assert graphe.number_of_edges(PARACETAMOL, ASPIRINE) == 2
 
     def test_le_graphe_est_oriente(self, graphe):

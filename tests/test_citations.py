@@ -74,8 +74,12 @@ class TestSourceEtPays:
 class TestCitationAffichee:
     def test_la_citation_porte_le_pays_et_la_source(self):
         citation = citation_affichee(
-            {"passage_id": "p1", "text": "Contre-indiqué.", "source_id": "anpp_rcp",
-             "authority": "5"}
+            {
+                "passage_id": "p1",
+                "text": "Contre-indiqué.",
+                "source_id": "anpp_rcp",
+                "authority": "5",
+            }
         )
         assert citation["country"] == "DZ"
         assert "ANPP" in citation["source_name"]
@@ -85,8 +89,12 @@ class TestCitationAffichee:
         # 4 528 passages portent le même texte dans deux sources. La règle du
         # projet garde la mieux classée ; l'enseignant veut voir les deux.
         citation = citation_affichee(
-            {"passage_id": "p2", "text": "Posologie.", "source_id": "anpp_rcp",
-             "sources_identiques": ["bdm_france", "anpp_rcp"]}
+            {
+                "passage_id": "p2",
+                "text": "Posologie.",
+                "source_id": "anpp_rcp",
+                "sources_identiques": ["bdm_france", "anpp_rcp"],
+            }
         )
         assert len(citation["sources_identiques"]) == 2
         pays = {s["country"] for s in citation["sources_identiques"]}
@@ -107,15 +115,20 @@ class TestFormatAnswer:
     @staticmethod
     def _passages():
         return [
-            {"passage_id": "p1", "text": "Contre-indiqué chez l'enfant.",
-             "source_id": "anpp_rcp", "authority": "5"},
-            {"passage_id": "p2", "text": "Prudence.", "source_id": "bdm_france",
-             "authority": "2"},
+            {
+                "passage_id": "p1",
+                "text": "Contre-indiqué chez l'enfant.",
+                "source_id": "anpp_rcp",
+                "authority": "5",
+            },
+            {"passage_id": "p2", "text": "Prudence.", "source_id": "bdm_france", "authority": "2"},
         ]
 
     def test_chaque_citation_de_la_reponse_dit_son_pays(self):
         sortie = format_answer(
-            "Contre-indications ?", "Contre-indiqué [1].", self._passages(),
+            "Contre-indications ?",
+            "Contre-indiqué [1].",
+            self._passages(),
             [CheckResult(Verdict.PASS, "ok")],
         )
         assert [c["country"] for c in sortie["citations"]] == ["DZ", "FR"]
@@ -123,14 +136,18 @@ class TestFormatAnswer:
     def test_aucune_citation_ne_sort_sans_source_nommee(self):
         # Le défaut corrigé : 88 % des citations sortaient avec une source vide.
         sortie = format_answer(
-            "Contre-indications ?", "Contre-indiqué [1].", self._passages(),
+            "Contre-indications ?",
+            "Contre-indiqué [1].",
+            self._passages(),
             [CheckResult(Verdict.PASS, "ok")],
         )
         assert all(c["source_name"] for c in sortie["citations"])
 
     def test_le_reste_de_la_reponse_ne_change_pas(self):
         sortie = format_answer(
-            "Contre-indications ?", "Contre-indiqué [1].", self._passages(),
+            "Contre-indications ?",
+            "Contre-indiqué [1].",
+            self._passages(),
             [CheckResult(Verdict.PASS, "ok")],
         )
         assert sortie["status"] == "answered"

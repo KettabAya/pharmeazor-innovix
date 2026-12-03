@@ -62,9 +62,7 @@ class TestPoids:
         assert _poids(p, None) == pytest.approx(1 + POIDS_AUTORITE * 4)
 
     def test_un_passage_sans_autorite_garde_un_poids_positif(self):
-        assert _poids({"section_type": "posologie"}, "posologie") == pytest.approx(
-            POIDS_RUBRIQUE
-        )
+        assert _poids({"section_type": "posologie"}, "posologie") == pytest.approx(POIDS_RUBRIQUE)
 
 
 class TestDeduplicationEntreSources:

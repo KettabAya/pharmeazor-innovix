@@ -70,21 +70,15 @@ class TestPassagesDeLaRubrique:
 
     def test_l_autorite_la_plus_haute_vient_en_tete(self):
         # La regle du projet : l'officiel algerien d'abord, l'etranger ensuite.
-        trouves = passages_de_la_rubrique(
-            self._corpus(), "contre_indications", ["DZ-0001"], []
-        )
+        trouves = passages_de_la_rubrique(self._corpus(), "contre_indications", ["DZ-0001"], [])
         assert [p["passage_id"] for p in trouves] == ["b", "c", "a"]
 
     def test_une_autre_rubrique_n_est_jamais_prise(self):
-        trouves = passages_de_la_rubrique(
-            self._corpus(), "contre_indications", ["DZ-0001"], []
-        )
+        trouves = passages_de_la_rubrique(self._corpus(), "contre_indications", ["DZ-0001"], [])
         assert all(p["section_type"] == "contre_indications" for p in trouves)
 
     def test_un_autre_produit_n_est_jamais_pris(self):
-        trouves = passages_de_la_rubrique(
-            self._corpus(), "contre_indications", ["DZ-0001"], []
-        )
+        trouves = passages_de_la_rubrique(self._corpus(), "contre_indications", ["DZ-0001"], [])
         assert "e" not in [p["passage_id"] for p in trouves]
 
     def test_un_passage_sans_identifiant_passe_par_sa_substance(self):
@@ -116,9 +110,7 @@ class TestCompleterLaRubrique:
         """
         retenus = [_p(str(i), "contre_indications", autorite=3) for i in range(5)]
         candidats = [_p("neuf", "contre_indications", autorite=3)]
-        assert (
-            completer_la_rubrique(retenus, candidats, "contre_indications", 5) is retenus
-        )
+        assert completer_la_rubrique(retenus, candidats, "contre_indications", 5) is retenus
 
     def test_une_rubrique_absente_est_completee(self):
         retenus = [_p(str(i), "posologie") for i in range(5)]
@@ -184,9 +176,7 @@ class TestCompleterLaRubrique:
         # Rien de mieux a proposer : on ne defait pas le classement.
         retenus = [_p(f"dz{i}", "contre_indications", autorite=4) for i in range(5)]
         candidats = [_p("autre", "contre_indications", autorite=4)]
-        assert (
-            completer_la_rubrique(retenus, candidats, "contre_indications", 5) is retenus
-        )
+        assert completer_la_rubrique(retenus, candidats, "contre_indications", 5) is retenus
 
     def test_le_document_du_produit_demande_passe_devant_un_rang_superieur(self):
         """Le cas mesure le 03/12/2026 sur << indications du BIOPAMOX >>.
@@ -202,26 +192,20 @@ class TestCompleterLaRubrique:
         """
         retenus = [_p(f"fr{i}", "indications", autorite=2, drug="") for i in range(5)]
         candidats = [_p("dz", "indications", autorite=1, drug="DZ-0752")]
-        sortie = completer_la_rubrique(
-            retenus, candidats, "indications", 5, ["DZ-0752"]
-        )
+        sortie = completer_la_rubrique(retenus, candidats, "indications", 5, ["DZ-0752"])
         assert sortie[0]["passage_id"] == "dz"
 
     def test_les_passages_etrangers_restent_derriere(self):
         # Complement, pas substitut : rien n'est retire de la rubrique.
         retenus = [_p(f"fr{i}", "indications", autorite=2, drug="") for i in range(4)]
         candidats = [_p("dz", "indications", autorite=1, drug="DZ-0752")]
-        sortie = completer_la_rubrique(
-            retenus, candidats, "indications", 5, ["DZ-0752"]
-        )
+        sortie = completer_la_rubrique(retenus, candidats, "indications", 5, ["DZ-0752"])
         assert [p["passage_id"] for p in sortie] == ["dz", "fr0", "fr1", "fr2", "fr3"]
 
     def test_entre_documents_du_meme_produit_le_rang_tranche(self):
         retenus = [_p("bas", "indications", autorite=1, drug="DZ-0752")]
         candidats = [_p("haut", "indications", autorite=4, drug="DZ-0752")]
-        sortie = completer_la_rubrique(
-            retenus, candidats, "indications", 5, ["DZ-0752"]
-        )
+        sortie = completer_la_rubrique(retenus, candidats, "indications", 5, ["DZ-0752"])
         assert [p["passage_id"] for p in sortie[:2]] == ["haut", "bas"]
 
     def test_sans_identifiant_demande_le_rang_tranche_comme_avant(self):

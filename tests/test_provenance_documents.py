@@ -89,9 +89,7 @@ class TestSourceDuDocument:
         assert autorite == REGLE_RCP["authority"]
 
     def test_un_rang_numerique_declare_est_accepte(self):
-        _, autorite = source_du_document(
-            {"source_id": "x", "authority": 2}, REGLE_RCP
-        )
+        _, autorite = source_du_document({"source_id": "x", "authority": 2}, REGLE_RCP)
         assert autorite == 2
 
 
