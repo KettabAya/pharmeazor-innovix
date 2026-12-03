@@ -253,6 +253,7 @@ class TestLaRegleDeCorrespondance:
         assert concerne_molecule("PARACETAMOL/CODEINE", ("PARACETAMOL",))
         assert not concerne_molecule("PARACETAMOL/CODEINE", ("CODEINE",))
 
+
 class TestLesTroisSelsDuPerindopril:
     """Le registre ecrit le perindopril sous trois sels. Seule l'arginine etait
     reconnue : une question sur le perindopril ne trouvait qu'un tiers de ses

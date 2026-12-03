@@ -32,9 +32,7 @@ def _ecrire(chemin, passages):
 
 class TestIndexRetenu:
     def test_le_meme_index_est_rendu_deux_fois(self, tmp_path):
-        fichier = _ecrire(
-            tmp_path / "p.jsonl", [{"passage_id": "a", "text": "paracetamol 500 mg"}]
-        )
+        fichier = _ecrire(tmp_path / "p.jsonl", [{"passage_id": "a", "text": "paracetamol 500 mg"}])
         assert load_passages_index(fichier) is load_passages_index(fichier)
 
     def test_deux_corpus_differents_ont_chacun_le_leur(self, tmp_path):
@@ -68,9 +66,7 @@ class TestIndexRetenu:
 
 class TestPassagesRetenus:
     def test_la_meme_table_est_rendue_deux_fois(self, tmp_path):
-        fichier = _ecrire(
-            tmp_path / "p.jsonl", [{"passage_id": "a", "text": "paracetamol"}]
-        )
+        fichier = _ecrire(tmp_path / "p.jsonl", [{"passage_id": "a", "text": "paracetamol"}])
         assert load_passages_by_id(fichier) is load_passages_by_id(fichier)
 
     def test_la_table_retenue_dit_la_verite(self, tmp_path):

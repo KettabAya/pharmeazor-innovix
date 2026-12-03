@@ -111,8 +111,7 @@ class TestCheckNumbers:
             "Interactions pour MIBRAL 5 mg (amlodipine 5 mg) : les inhibiteurs "
             "du CYP3A4 augmentent la concentration plasmatique [1].",
             _citations(
-                "Les inhibiteurs du CYP3A4 augmentent la concentration "
-                "plasmatique d'amlodipine."
+                "Les inhibiteurs du CYP3A4 augmentent la concentration plasmatique d'amlodipine."
             ),
             ["MIBRAL", "AMLODIPINE"],
             "Which drug interactions are mentioned for MIBRAL 5 mg?",
@@ -129,7 +128,5 @@ class TestCheckNumbers:
         assert resultat.verdict is Verdict.BLOCK
 
     def test_sans_marque_le_garde_se_comporte_comme_avant(self):
-        resultat = check_numbers(
-            "La dose est de 999 mg.", _citations("La dose est de 500 mg.")
-        )
+        resultat = check_numbers("La dose est de 999 mg.", _citations("La dose est de 500 mg."))
         assert resultat.verdict is Verdict.BLOCK
