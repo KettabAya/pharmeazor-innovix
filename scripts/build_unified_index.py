@@ -23,8 +23,14 @@ from __future__ import annotations
 
 import json
 import sys
+from functools import lru_cache
 from pathlib import Path
 
+import yaml
+
+from pharmeazor.normalize.substance import parse_inn, substances_de
+
+RACINE = Path(__file__).resolve().parents[1]
 PROCESSED = Path("data/processed")
 OUT_FILE = PROCESSED / "passages_all.jsonl"
 
@@ -57,6 +63,43 @@ BOILERPLATE_PREFIXES = (
 )
 
 
+#: Les passages n'ecrivent pas toujours l'identifiant tel que le registre le
+#: nomme : << ansm >> y recouvre le thesaurus et la base publique, << bdm_france >>
+#: est le nom que la collecte a donne a cette derniere. Sans cette table,
+#: 61 432 passages resteraient sans pays.
+SOURCES_EQUIVALENTES = {
+    "ansm": "ansm_thesaurus",
+    "bdm_france": "ansm_bdpm",
+}
+
+
+def _bases(*noms: str | None) -> tuple[str, ...]:
+    """Les substances citees, debarrassees de leurs sels, sans doublon."""
+    vues: list[str] = []
+    for nom in noms:
+        for partie in substances_de(nom):
+            base = (parse_inn(partie).base or partie).strip().upper()
+            if base and base not in vues:
+                vues.append(base)
+    return tuple(vues)
+
+
+@lru_cache(maxsize=1)
+def _pays_par_source() -> dict[str, str]:
+    """Le pays de chaque source, lu une fois au registre.
+
+    Les passages des RCP ne le portent pas : il vit au registre des sources, et
+    sans lui on ne peut pas faire remonter l'algerien avant le francais.
+    """
+    chemin = RACINE / "data" / "reference" / "source_registry.yaml"
+    try:
+        sources = yaml.safe_load(chemin.read_text(encoding="utf-8"))["sources"]
+    except (OSError, KeyError, yaml.YAMLError):
+        return {}
+    return {s["source_id"]: s["country"] for s in sources
+            if s.get("source_id") and s.get("country")}
+
+
 def normaliser(p: dict) -> dict:
     """Donner au passage le vocabulaire commun, sans rien perdre de l'ancien.
 
@@ -73,6 +116,19 @@ def normaliser(p: dict) -> dict:
     # « section_type » reste lisible pour le code qui le cherche encore.
     if "section" in sortie:
         sortie.setdefault("section_type", sortie["section"])
+
+    # Les substances, pour que la recherche retrouve un passage sans
+    # identifiant de produit.
+    if not sortie.get("dci_bases") and sortie.get("dci"):
+        sortie["dci_bases"] = list(_bases(sortie["dci"]))
+
+    # Le pays, que seul le registre des sources connait pour les RCP.
+    if not sortie.get("country"):
+        source = sortie.get("source_id", "")
+        pays = _pays_par_source().get(SOURCES_EQUIVALENTES.get(source, source))
+        if pays:
+            sortie["country"] = pays
+
     return sortie
 
 

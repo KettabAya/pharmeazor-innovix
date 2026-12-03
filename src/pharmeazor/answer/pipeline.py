@@ -76,8 +76,12 @@ def _concerne(p: dict, drug_ids: list[str], substances: list[str]) -> bool:
         return p["drug_id"] in drug_ids
     if not substances:
         return False
-    base = _base_de(p.get("dci") or p.get("molecule"))
-    return bool(base) and base in substances
+    # ``dci_bases`` porte TOUTES les substances du produit : un comprime
+    # paracetamol/codeine doit repondre a l'une comme a l'autre, et 190 des 863
+    # produits du catalogue sont des associations. Le repli sur ``dci`` sert aux
+    # passages ecrits avant que ce champ n'existe.
+    bases = p.get("dci_bases") or [_base_de(p.get("dci") or p.get("molecule"))]
+    return any(base in substances for base in bases if base)
 
 
 #: Combien de résultats demander à la recherche quand un médicament est filtré.

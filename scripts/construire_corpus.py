@@ -86,8 +86,10 @@ def main() -> int:
                 "text": p.text,
                 "source_id": p.provenance.source_id,
                 "authority": int(p.provenance.authority),
+                "country": p.provenance.country,
                 "url": p.provenance.url,
                 "collected_at": p.provenance.collected_at.isoformat(),
+                "dci_bases": list(p.dci_bases),
             }, ensure_ascii=False) + "\n")
     print(f"ECRIT     : {sortie.relative_to(ROOT)} "
           f"({sortie.stat().st_size / 1024:.0f} Ko)")

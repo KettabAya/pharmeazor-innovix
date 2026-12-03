@@ -145,6 +145,12 @@ class Passage:
     section: str | None = None
     char_start: int = 0
     char_end: int = 0
+    #: Les substances dont ce passage parle, débarrassées de leurs sels.
+    #:
+    #: Une liste, parce qu'un produit en porte souvent plusieurs : 190 des 863
+    #: du catalogue sont des associations, et PARACETAMOL/CODEINE PHOSPHATE
+    #: HEMIHYDRATE doit répondre aussi bien à « paracétamol » qu'à « codéine ».
+    dci_bases: tuple[str, ...] = ()
 
 
 @dataclass

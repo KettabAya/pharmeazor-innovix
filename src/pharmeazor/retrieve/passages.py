@@ -40,6 +40,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from pharmeazor.config import settings
+from pharmeazor.normalize.substance import parse_inn, substances_de
 from pharmeazor.schemas import Authority, Passage, Provenance
 
 __all__ = [
@@ -128,6 +129,17 @@ def _enrichissement(suffixe: str = "") -> dict[str, dict[str, str]]:
     return {x["registration_no"]: x for x in lignes if x.get("registration_no")}
 
 
+def _bases(*noms: str | None) -> tuple[str, ...]:
+    """Les substances citees, debarrassees de leurs sels, sans doublon."""
+    vues: list[str] = []
+    for nom in noms:
+        for partie in substances_de(nom):
+            base = (parse_inn(partie).base or partie).strip().upper()
+            if base and base not in vues:
+                vues.append(base)
+    return tuple(vues)
+
+
 def passages_produits(
     lignes: list[dict[str, str]] | None = None,
     suffixe: str = "",
@@ -213,6 +225,7 @@ def passages_produits(
 
         yield Passage(
             passage_id=f"nom-produit-{ligne['drug_id']}",
+            dci_bases=_bases(ligne.get("inn")),
             doc_id=f"nomenclature-{ligne['source_version']}",
             text=_phrase(corps),
             provenance=_provenance_nomenclature(ligne["source_version"]),
@@ -278,6 +291,7 @@ def passages_retraits(
 
         yield Passage(
             passage_id=f"nom-retrait-{rang:04d}",
+            dci_bases=_bases(ligne.get("inn")),
             doc_id=f"nomenclature-{ligne['source_version']}",
             text=_phrase(corps),
             provenance=_provenance_nomenclature(ligne["source_version"]),
@@ -339,6 +353,7 @@ def passages_equivalents(
 
         yield Passage(
             passage_id=f"nom-equiv-{group_id}",
+            dci_bases=_bases(ligne.get("inn"), ligne.get("inn_produit")),
             doc_id="nomenclature-equivalents",
             text=_phrase(corps),
             provenance=_provenance_nomenclature("2026-08"),
@@ -401,6 +416,7 @@ def passages_interactions(
 
         yield Passage(
             passage_id=f"interaction-{i:04d}",
+            dci_bases=_bases(ligne.get("inn"), ligne.get("substance_cible")),
             doc_id="interactions-ansm-relayees",
             text=_phrase(corps),
             provenance=Provenance(
