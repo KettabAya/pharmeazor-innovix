@@ -292,12 +292,71 @@ def retrieve(
     return trouves
 
 
-def generate_answer(question: str, passages: list[dict], interactions: list[dict]) -> str:
-    pt = "\n\n".join(f"[{i + 1}] {p['text'][:400]}" for i, p in enumerate(passages))
+#: Combien de caracteres de chaque passage le modele recoit.
+#:
+#: C'etait 400. Mesure du 03/12/2026 sur les 69 035 passages : mediane 1 277
+#: caracteres, 90 % au-dessus de 400, et 48 millions de caracteres jetes en
+#: tout. Le modele repondait donc depuis environ un tiers de chaque passage --
+#: et `check_numbers`, qui verifie les chiffres contre le texte ENTIER, etait
+#: plus permissif que ce que le modele avait sous les yeux.
+#:
+#: Le plus long passage du corpus fait 1 659 caracteres : la borne les couvre
+#: tous, et reste une borne pour un passage qui viendrait d'ailleurs.
+LONGUEUR_PASSAGE_AU_MODELE = 1800
+
+
+def est_un_refus(texte: str | None) -> bool:
+    """Le modele dit-il n'avoir rien trouve ?
+
+    Il ajoute parfois des citations a son refus -- << Information non trouvee
+    dans les sources consultees. [4][5] >> --, alors on cherche la phrase et
+    non l'egalite. `answer()` passait toujours ``est_un_refus=False``, et un
+    refus etait annonce comme une reponse, avec cinq citations sous un texte
+    qui dit n'avoir rien trouve.
+    """
+    if not texte or not texte.strip():
+        return True
+    return _sans_accents(REFUSAL.rstrip(".")).lower() in _sans_accents(texte).lower()
+
+
+def generate_answer(
+    question: str,
+    passages: list[dict],
+    interactions: list[dict],
+    substances: list[str] | None = None,
+    marques: list[str] | None = None,
+) -> str:
+    """Poser la question au modele, avec les passages et ce qu'on sait du produit.
+
+    La question nomme une marque, les documents nomment une substance. Au
+    premier vrai appel au modele, le 03/12/2026, sur les contre-indications du
+    MIBRAL, le passage [1] etait le RCP officiel algerien et disait
+    << L'amlodipine est contre-indiquee chez les patients presentant [...] >>.
+    Le modele a repondu qu'il n'avait rien trouve -- et sous la consigne
+    << Answer ONLY from the passages below >>, il avait raison : aucun passage
+    ne dit << MIBRAL >>.
+
+    Le pipeline, lui, connait le lien : il venait de resoudre AMLODIPINE pour
+    filtrer la recherche. Il le dit desormais. Ce n'est pas un indice sur la
+    reponse, c'est un fait du catalogue algerien -- celui-la meme qui a servi
+    a trouver les passages.
+    """
+    pt = "\n\n".join(
+        f"[{i + 1}] {p['text'][:LONGUEUR_PASSAGE_AU_MODELE]}"
+        for i, p in enumerate(passages)
+    )
     it = "\n".join(f"- {r['inn']} + {r['substance_cible']}: {r['niveau']}" for r in interactions)
+
+    equivalence = ""
+    if substances and marques:
+        equivalence = (
+            "\nThe brand " + ", ".join(marques) + " contains " + ", ".join(substances)
+            + ". A passage about that substance is about this product.\n"
+        )
+
     prompt = f"""Answer ONLY from the passages below. If not in passages, say
 "{REFUSAL}". Cite [n] for each fact.
-
+{equivalence}
 QUESTION: {question}
 PASSAGES:
 {pt}
@@ -475,7 +534,7 @@ def format_answer(question: str, answer_text: str, passages: list[dict], results
     `results` is the list returned by `checks.run_all`.
     """
     verdicts = [r.verdict for r in results]
-    blocked = Verdict.BLOCK in verdicts
+    blocked = Verdict.BLOCK in verdicts or est_un_refus(answer_text)
     flagged = Verdict.FLAG in verdicts
 
     if blocked:
@@ -525,9 +584,13 @@ def answer(question: str) -> dict:
     interactions: list[dict] = []
     for d in drug_ids:
         interactions.extend(interactions_of(d))
-    answer_text = generate_answer(question, passages, interactions)
+    answer_text = generate_answer(
+        question, passages, interactions, substances=substances, marques=drug_names
+    )
 
     citations = _make_citations(passages)
-    results = run_all(question, answer_text, citations, est_un_refus=False)
+    results = run_all(
+        question, answer_text, citations, est_un_refus=est_un_refus(answer_text)
+    )
 
     return format_answer(question, answer_text, passages, results)

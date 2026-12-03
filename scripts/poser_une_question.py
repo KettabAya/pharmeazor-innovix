@@ -21,12 +21,21 @@ coûte rien.
 
 from __future__ import annotations
 
+import contextlib
 import os
 import sys
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RACINE / "src"))
+
+# La console Windows ecrit en cp1252, et le modele repond avec la typographie
+# francaise : une espace fine insecable (U+202F) devant un deux-points suffit
+# a faire tomber l'affichage sur un UnicodeEncodeError -- apres les deux
+# appels au modele, donc apres avoir paye la reponse sans pouvoir la lire.
+for flux in (sys.stdout, sys.stderr):
+    with contextlib.suppress(AttributeError, OSError):
+        flux.reconfigure(encoding="utf-8", errors="replace")
 
 from pharmeazor.answer.pipeline import answer  # noqa: E402
 

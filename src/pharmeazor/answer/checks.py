@@ -20,6 +20,7 @@ __all__ = [
     "CheckResult",
     "MAX_LLM_CALLS",
     "check_numbers",
+    "sans_marqueurs_de_citation",
     "check_sources_present",
     "check_out_of_scope",
     "check_patient_context",
@@ -47,10 +48,32 @@ def _aplatir(texte: str) -> str:
     return "".join(c for c in decompose if not unicodedata.combining(c))
 
 
+#: Un marqueur de citation : [1], [1][2], [1, 2].
+#:
+#: Le motif exige des chiffres nus entre crochets, rien d'autre : une
+#: reference de rubrique comme << [voir rubrique 4.4] >> n'y ressemble pas.
+_MARQUEUR_DE_CITATION = re.compile(r"\[\s*\d+(?:\s*[,;]\s*\d+)*\s*\]")
+
+
+def sans_marqueurs_de_citation(texte: str) -> str:
+    """Retirer les [1] que le systeme a lui-meme reclames.
+
+    Le prompt dit << Cite [n] for each fact >>, et le garde des chiffres
+    accepte un nombre nu, sans unite. Le 1 du marqueur etait donc lu comme une
+    affirmation chiffree a verifier.
+
+    Mesure du 03/12/2026, premier vrai appel au modele : sur les
+    contre-indications du DOLIPRANE, il a rendu trois lignes justes et citees,
+    sans aucun chiffre -- et le garde a BLOQUE sur << 1 introuvable >>. Toute
+    reponse citee sans autre chiffre tombait de la meme facon.
+    """
+    return _MARQUEUR_DE_CITATION.sub(" ", texte or "")
+
+
 def check_numbers(answer: str, citations: list[Citation]) -> CheckResult:
     """Every number must be in one of the cited passages."""
     passages = [c.passage.text for c in citations]
-    rapport = verify(answer, passages)
+    rapport = verify(sans_marqueurs_de_citation(answer), passages)
     if rapport.passed:
         return CheckResult(Verdict.PASS, rapport.summary_fr())
     return CheckResult(Verdict.BLOCK, rapport.summary_fr())
