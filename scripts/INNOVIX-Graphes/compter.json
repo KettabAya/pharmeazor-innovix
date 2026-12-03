@@ -1,0 +1,18 @@
+{
+    "nodes": {
+        "Medicament": 863,
+        "Substance": 107,
+        "Laboratoire": 120,
+        "ClasseATC": 35,
+        "GroupeEquivalence": 149
+    },
+    "relationships": {
+        "CONTIENT": 863,
+        "FABRIQUE_PAR": 863,
+        "MEMBRE_DE": 764,
+        "APPARTIENT_A": 99
+    },
+    "total_nodes": 1274,
+    "total_edges": 2589,
+    "alias_records": 1962
+}
