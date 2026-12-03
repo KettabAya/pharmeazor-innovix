@@ -6,11 +6,16 @@ import unicodedata
 from functools import lru_cache
 from pathlib import Path
 
-from pharmeazor.answer.checks import Verdict, run_all
+from pharmeazor.answer.checks import Verdict, run_all, sans_marqueurs_de_citation
 from pharmeazor.answer.llm_client import ask_llm
 from pharmeazor.collect.registry import SOURCES_EQUIVALENTES, SourceRegistry
 from pharmeazor.normalize.substance import parse_inn
-from pharmeazor.registry import interactions_of, resolve_dci, resolve_drug_ids
+from pharmeazor.registry import (
+    interactions_of,
+    resolve_dci,
+    resolve_drug_ids,
+    sans_dosage,
+)
 from pharmeazor.retrieve.bm25 import load_passages_index
 from pharmeazor.schemas import Authority, Citation, Passage, Provenance
 
@@ -232,7 +237,19 @@ def completer_la_rubrique(
     if not rubrique or not candidats:
         return retenus
 
-    deja = [p for p in retenus if p.get("section_type") == rubrique]
+    # Une rubrique pleine ne suffit pas : elle doit etre pleine de passages au
+    # moins aussi autorises que le meilleur disponible. Sur << indications du
+    # MIBRAL >>, la recherche rendait cinq passages d'indications, tous
+    # francais de rang 2 ; le compte etait plein, le complement ne se
+    # declenchait pas, et l'unique passage d'indications du RCP officiel
+    # algerien, de rang 4, restait dehors. Le modele a repondu qu'il n'avait
+    # rien trouve, devant cinq notices parlant d'autres marques.
+    meilleur = _autorite_de(candidats[0])
+    deja = [
+        p
+        for p in retenus
+        if p.get("section_type") == rubrique and _autorite_de(p) >= meilleur
+    ]
     manque = min(PLACES_RESERVEES, top_k) - len(deja)
     if manque <= 0:
         return retenus
@@ -248,7 +265,8 @@ def completer_la_rubrique(
     # notices francaises de rang 2 avant le RCP officiel algerien de rang 4.
     # Dans ce groupe, c'est donc l'autorite qui ordonne -- << le rang
     # superieur l'emporte >>.
-    groupe = sorted(deja + ajouts, key=lambda p: -_autorite_de(p))
+    rubrique_retenue = [p for p in retenus if p.get("section_type") == rubrique]
+    groupe = sorted(rubrique_retenue + ajouts, key=lambda p: -_autorite_de(p))
 
     autres = [p for p in retenus if p.get("section_type") != rubrique]
     place = max(0, top_k - len(groupe))
@@ -305,6 +323,20 @@ def retrieve(
 LONGUEUR_PASSAGE_AU_MODELE = 1800
 
 
+#: Ce qui doit rester d'un texte, la phrase de refus retiree, pour qu'on y
+#: voie encore une reponse.
+#:
+#: Mesure du 03/12/2026, sur les 19 questions du jeu et le vrai modele. Les
+#: huit refus francs ne laissent RIEN a cote de la phrase : zero caractere,
+#: tous les huit. Un seul texte en laisse quelque chose -- le tableau
+#: d'effets indesirables du DOLIPRANE, 1 150 caracteres -- et c'est une
+#: reponse. La plus courte vraie reponse du jeu en fait 162.
+#:
+#: La borne est donc large de part et d'autre. Elle n'est pas a zero pour
+#: qu'une formule d'introduction devant un refus reste un refus.
+LONGUEUR_RESTE_D_UNE_REPONSE = 40
+
+
 def est_un_refus(texte: str | None) -> bool:
     """Le modele dit-il n'avoir rien trouve ?
 
@@ -313,10 +345,24 @@ def est_un_refus(texte: str | None) -> bool:
     non l'egalite. `answer()` passait toujours ``est_un_refus=False``, et un
     refus etait annonce comme une reponse, avec cinq citations sous un texte
     qui dit n'avoir rien trouve.
+
+    Mais la phrase cherchee ne suffit pas a elle seule. Mesure du 03/12/2026,
+    sur << What adverse effects are reported for DOLIPRANE 2.4% ? >> : le
+    modele a rendu un tableau complet de neuf lignes d'effets indesirables,
+    chacune citee et classee par appareil -- puis a colle cette phrase a la
+    fin, en italique. Tout etait jete.
+
+    Un refus, c'est donc quand la phrase EST la reponse : une fois la phrase
+    et les marqueurs retires, il ne reste rien de substantiel.
     """
     if not texte or not texte.strip():
         return True
-    return _sans_accents(REFUSAL.rstrip(".")).lower() in _sans_accents(texte).lower()
+    plat = _sans_accents(texte).lower()
+    phrase = _sans_accents(REFUSAL.rstrip(".")).lower()
+    if phrase not in plat:
+        return False
+    reste = sans_marqueurs_de_citation(plat.replace(phrase, " "))
+    return len(" ".join(reste.split()).strip(" .*_|-")) < LONGUEUR_RESTE_D_UNE_REPONSE
 
 
 def generate_answer(
@@ -589,8 +635,15 @@ def answer(question: str) -> dict:
     )
 
     citations = _make_citations(passages)
+    # Les marques nues : le garde des chiffres doit savoir ou s'arrete le nom
+    # du produit et ou commence une affirmation chiffree.
+    marques = [sans_dosage(nom) or nom for nom in drug_names]
     results = run_all(
-        question, answer_text, citations, est_un_refus=est_un_refus(answer_text)
+        question,
+        answer_text,
+        citations,
+        est_un_refus=est_un_refus(answer_text),
+        marques=marques,
     )
 
     return format_answer(question, answer_text, passages, results)

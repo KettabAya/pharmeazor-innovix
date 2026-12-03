@@ -67,7 +67,7 @@ _QUEUE_DE_DOSAGE = re.compile(
 )
 
 
-def _sans_dosage(nom: str) -> str:
+def sans_dosage(nom: str) -> str:
     """<< DOLIPRANE 2.4% suspension buvable >> -> << DOLIPRANE >>."""
     return _QUEUE_DE_DOSAGE.sub("", nom or "").strip()
 
@@ -95,7 +95,7 @@ def _lignes_pour(name: str) -> list[dict[str, str]]:
     trouvees = _lignes_exactes(cherche)
 
     if not trouvees:
-        nu = _sans_dosage(cherche)
+        nu = sans_dosage(cherche)
         if nu and nu != cherche:
             trouvees = _lignes_exactes(nu)
 

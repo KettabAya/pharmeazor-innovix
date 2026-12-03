@@ -105,8 +105,17 @@ class TestPassagesDeLaRubrique:
 
 class TestCompleterLaRubrique:
     def test_la_recherche_qui_a_deja_trouve_n_est_pas_touchee(self):
-        retenus = [_p(str(i), "contre_indications") for i in range(5)]
-        candidats = [_p("neuf", "contre_indications", autorite=5)]
+        """Rien de mieux a proposer : le classement de la recherche tient.
+
+        Ce test demandait au depart qu'une rubrique pleine ne soit JAMAIS
+        touchee, le candidat fut-il mieux classe. C'etait trop : mesure du
+        03/12/2026, cinq passages francais de rang 2 evincaient ainsi
+        l'unique passage d'indications du RCP officiel algerien, de rang 4.
+        Ce que la recherche a trouve tient donc tant qu'aucun candidat ne la
+        surclasse -- et c'est ce que ce test verifie maintenant.
+        """
+        retenus = [_p(str(i), "contre_indications", autorite=3) for i in range(5)]
+        candidats = [_p("neuf", "contre_indications", autorite=3)]
         assert (
             completer_la_rubrique(retenus, candidats, "contre_indications", 5) is retenus
         )
@@ -149,6 +158,35 @@ class TestCompleterLaRubrique:
         candidats = [_p("ci", "contre_indications", autorite=2)]
         sortie = completer_la_rubrique(retenus, candidats, "contre_indications", 5)
         assert [p["passage_id"] for p in sortie] == ["ci", "po"]
+
+    def test_une_rubrique_pleine_mais_moins_autorisee_est_quand_meme_completee(self):
+        """Le cas mesure le 03/12/2026 sur << indications du MIBRAL >>.
+
+        La recherche rendait cinq passages d'indications, tous francais de
+        rang 2. Le compte de la rubrique etait donc plein, le complement ne se
+        declenchait pas -- et l'unique passage d'indications du RCP officiel
+        algerien, de rang 4, restait dehors. Le modele a repondu qu'il n'avait
+        rien trouve, devant cinq notices parlant d'autres marques.
+
+        Le corpus explique le decor : le RCP officiel algerien ne compte que
+        trois documents et 282 passages, dont UN SEUL d'indications pour le
+        MIBRAL. Raison de plus pour qu'il ne soit pas evince.
+
+        Une rubrique pleine ne suffit donc pas : elle doit etre pleine de
+        passages au moins aussi autorises que le meilleur disponible.
+        """
+        retenus = [_p(f"fr{i}", "contre_indications", autorite=2) for i in range(5)]
+        candidats = [_p("dz", "contre_indications", autorite=4)]
+        sortie = completer_la_rubrique(retenus, candidats, "contre_indications", 5)
+        assert sortie[0]["passage_id"] == "dz"
+
+    def test_une_rubrique_pleine_et_bien_classee_n_est_pas_touchee(self):
+        # Rien de mieux a proposer : on ne defait pas le classement.
+        retenus = [_p(f"dz{i}", "contre_indications", autorite=4) for i in range(5)]
+        candidats = [_p("autre", "contre_indications", autorite=4)]
+        assert (
+            completer_la_rubrique(retenus, candidats, "contre_indications", 5) is retenus
+        )
 
     def test_la_reponse_ne_depasse_jamais_le_nombre_demande(self):
         retenus = [_p(str(i), "posologie") for i in range(5)]

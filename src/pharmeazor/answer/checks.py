@@ -21,6 +21,7 @@ __all__ = [
     "MAX_LLM_CALLS",
     "check_numbers",
     "sans_marqueurs_de_citation",
+    "sans_le_dosage_du_nom",
     "check_sources_present",
     "check_out_of_scope",
     "check_patient_context",
@@ -48,11 +49,23 @@ def _aplatir(texte: str) -> str:
     return "".join(c for c in decompose if not unicodedata.combining(c))
 
 
-#: Un marqueur de citation : [1], [1][2], [1, 2].
+#: Un marqueur de citation : [1], [1][2], [1, 2], et la forme du modele.
 #:
 #: Le motif exige des chiffres nus entre crochets, rien d'autre : une
 #: reference de rubrique comme << [voir rubrique 4.4] >> n'y ressemble pas.
-_MARQUEUR_DE_CITATION = re.compile(r"\[\s*\d+(?:\s*[,;]\s*\d+)*\s*\]")
+#:
+#: Le modele, lui, cite aussi a sa facon : des crochets pleine largeur, avec
+#: parfois un intervalle de lignes -- 【1】, 【2】【3】, 【1†L1-L4】. Mesure du
+#: 03/12/2026 : c'est la forme qu'il a rendue sur les effets indesirables du
+#: DOLIPRANE et du BIOPAMOX, et les chiffres de ces marqueurs (1, 2, 3, 4, 6,
+#: 7) etaient lus comme des affirmations chiffrees a verifier -- huit
+#: << introuvables >> sur une seule reponse, toutes du meme genre. Ces
+#: crochets n'apparaissent ni dans le corpus ni dans le code : les prendre
+#: pour des marqueurs ne retire donc rien d'autre.
+_MARQUEUR_DE_CITATION = re.compile(
+    r"\[\s*\d+(?:\s*[,;]\s*\d+)*\s*\]"  # [1], [1][2], [1, 2]
+    r"|【[\dL†,;\s-]*\d[\dL†,;\s-]*】"  # 【1】, 【1†L1-L4】
+)
 
 
 def sans_marqueurs_de_citation(texte: str) -> str:
@@ -70,10 +83,68 @@ def sans_marqueurs_de_citation(texte: str) -> str:
     return _MARQUEUR_DE_CITATION.sub(" ", texte or "")
 
 
-def check_numbers(answer: str, citations: list[Citation]) -> CheckResult:
+#: Les unites qui peuvent suivre un dosage dans un nom de produit.
+_UNITE_DE_DOSAGE = r"(?:%|pour\s+cent|mg\s*/\s*ml|mg|mcg|µg|g|ml|ui)"
+
+
+def _chiffres_nus(texte: str) -> set[str]:
+    """Les nombres d'un texte, virgule et point confondus."""
+    return {m.group(0).replace(",", ".") for m in re.finditer(r"\d+(?:[.,]\d+)?", texte or "")}
+
+
+def sans_le_dosage_du_nom(texte: str, marques: list[str], question: str) -> str:
+    """Retirer le dosage qui fait partie du nom du produit.
+
+    Mesure du 03/12/2026. Sur << Which drug interactions are mentioned for
+    BIOPAMOX 1 g ? >>, le modele a rendu une reponse juste et citee, et le
+    garde l'a BLOQUEE sur un seul introuvable : << 1 g >>. Ce 1 g ne sort pas
+    des passages et n'est pas une posologie : c'est la designation du produit,
+    telle que la question l'ecrit. Meme chose pour << Doliprane 2,4 % >>.
+
+    Deux conditions, toutes les deux necessaires, pour qu'un nombre soit lu
+    comme une partie du nom :
+
+    1. il est colle a un nom de marque -- le nom que le catalogue algerien a
+       servi a resoudre la question ;
+    2. la question elle-meme porte ce nombre.
+
+    La deuxieme interdit de cacher une dose inventee : une dose que le modele
+    invente n'est pas dans la question. Une posologie reste donc verifiee,
+    nom de marque devant elle ou pas : << 500 mg toutes les 6 heures >> ne
+    passe que si les passages le disent.
+    """
+    propre = texte or ""
+    de_la_question = _chiffres_nus(question)
+    for marque in marques:
+        nom = (marque or "").strip()
+        if not nom:
+            continue
+        motif = re.compile(
+            rf"({re.escape(nom)})\s*\**\s*(\d+(?:[.,]\d+)?)\s*{_UNITE_DE_DOSAGE}?",
+            re.IGNORECASE,
+        )
+
+        def _garder_le_nom(trouve: re.Match[str]) -> str:
+            if trouve.group(2).replace(",", ".") in de_la_question:
+                return trouve.group(1)
+            return trouve.group(0)
+
+        propre = motif.sub(_garder_le_nom, propre)
+    return propre
+
+
+def check_numbers(
+    answer: str,
+    citations: list[Citation],
+    marques: list[str] | None = None,
+    question: str = "",
+) -> CheckResult:
     """Every number must be in one of the cited passages."""
     passages = [c.passage.text for c in citations]
-    rapport = verify(sans_marqueurs_de_citation(answer), passages)
+    a_verifier = sans_le_dosage_du_nom(
+        sans_marqueurs_de_citation(answer), marques or [], question
+    )
+    rapport = verify(a_verifier, passages)
     if rapport.passed:
         return CheckResult(Verdict.PASS, rapport.summary_fr())
     return CheckResult(Verdict.BLOCK, rapport.summary_fr())
@@ -302,6 +373,7 @@ def run_all(
     answer: str,
     citations: list[Citation],
     est_un_refus: bool = False,
+    marques: list[str] | None = None,
 ) -> list[CheckResult]:
     """Run the six guards and give back the six results.
 
@@ -316,6 +388,6 @@ def run_all(
         check_out_of_scope(question),
         check_budget(),
         check_sources_present(answer, citations, est_un_refus),
-        check_numbers(answer, citations),
+        check_numbers(answer, citations, marques, question),
         check_sources_algeriennes(citations),
     ]

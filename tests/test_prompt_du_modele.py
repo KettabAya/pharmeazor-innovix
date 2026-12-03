@@ -103,3 +103,28 @@ class TestRefusReconnu:
 
     def test_le_refus_ne_depend_pas_des_accents_ni_de_la_casse(self):
         assert est_un_refus("INFORMATION NON TROUVEE DANS LES SOURCES CONSULTEES.")
+
+    def test_une_formule_devant_le_refus_reste_un_refus(self):
+        assert est_un_refus(f"Desole. {REFUSAL}")
+
+    def test_une_vraie_reponse_suivie_du_refus_reste_une_reponse(self):
+        """Le cas reel du 03/12/2026, sur les effets du DOLIPRANE.
+
+        Le modele a rendu un tableau complet de neuf lignes d'effets
+        indesirables, chacune citee et classee par appareil -- puis a colle la
+        phrase de refus a la fin, en italique. Cherchee seule, la phrase
+        faisait jeter tout le tableau.
+
+        Mesure sur les 19 questions : les huit refus francs ne laissent rien a
+        cote de la phrase, zero caractere, tous les huit. Ce tableau-la en
+        laissait 1 150.
+        """
+        texte = (
+            "Les effets indesirables signales pour le Doliprane sont : "
+            "agranulocytose, leucopenie, neutropenie, pancytopenie et "
+            "thrombopenie (tres rare) [1] ; ictere et hepatite cytolytique "
+            "[2] ; bronchospasme [2][3] ; choc anaphylactique et "
+            "angio-oedeme [3] ; dermite allergique, rash et urticaire [3].\n\n"
+            f"*{REFUSAL}*"
+        )
+        assert not est_un_refus(texte)

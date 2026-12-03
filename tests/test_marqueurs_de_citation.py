@@ -44,6 +44,11 @@ class TestSansMarqueursDeCitation:
             ("Deux sources [1][2].", "Deux sources ."),
             ("Une liste [1, 2].", "Une liste ."),
             ("Avec des espaces [ 3 ].", "Avec des espaces ."),
+            # La forme que le modele rend reellement, mesuree le 03/12/2026.
+            ("Tres rare【2】.", "Tres rare ."),
+            ("Bronchospasme【2】【3】.", "Bronchospasme ."),
+            ("Reactions allergiques【1†L1-L4】.", "Reactions allergiques ."),
+            ("Vasculite 【1†L4-L6】.", "Vasculite ."),
         ],
     )
     def test_le_marqueur_disparait(self, avant, apres):
@@ -90,5 +95,24 @@ class TestCheckNumbers:
         resultat = check_numbers(
             "La posologie est de 500 mg [1].",
             _citations("La posologie est de 500 mg par prise."),
+        )
+        assert resultat.verdict is Verdict.PASS
+
+    def test_la_forme_de_citation_du_modele_ne_bloque_plus(self):
+        """Le cas reel du 03/12/2026, sur les effets du BIOPAMOX.
+
+        La reponse etait juste, longue et entierement citee -- a la facon du
+        modele, en crochets pleine largeur avec intervalle de lignes. Le garde
+        a releve huit << introuvables >> : 1 g, 1, 4, 6, 7, 12 jours, 2, 3.
+        Six d'entre eux etaient les numeros de ces marqueurs.
+        """
+        resultat = check_numbers(
+            "- Reactions allergiques tres rares【1†L1-L4】.\n"
+            "- Vasculite des vaisseaux sanguins【1†L4-L6】.\n"
+            "- Erytheme polymorphe【2†L4-L7】.",
+            _citations(
+                "Reactions allergiques tres rares. Vasculite des vaisseaux sanguins.",
+                "Erytheme polymorphe : plaques rougeatres.",
+            ),
         )
         assert resultat.verdict is Verdict.PASS
