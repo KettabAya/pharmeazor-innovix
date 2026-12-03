@@ -11,6 +11,7 @@ from pharmeazor.answer.checks import (
     check_numbers,
     check_out_of_scope,
     check_patient_context,
+    check_sources_algeriennes,
     check_sources_present,
     run_all,
 )
@@ -140,9 +141,70 @@ class TestBudget:
 class TestRunAll:
     def test_returns_one_result_per_guard(self):
         results = run_all("Quelle est la posologie ?", "500 mg.", [_citation()])
-        assert len(results) == 5
+        assert len(results) == 6
 
     def test_a_bad_answer_shows_every_problem_not_just_the_first(self):
         results = run_all("Quel est le prix ?", "Il coûte 900 DA.", [])
         bloques = [r for r in results if r.verdict is Verdict.BLOCK]
         assert len(bloques) >= 2
+
+
+class TestSourcesAlgeriennes:
+    """La règle du projet : « étrangères : complément, jamais substitut ».
+
+    Le classement fait remonter l'algérien, mais quand aucune source algérienne
+    ne couvre le point, la réponse tient à l'étranger seul — et rien ne le
+    disait au pharmacien. L'enseignant demande d'afficher le pays et la source.
+    """
+
+    @staticmethod
+    def _citation(pays, texte="La dose est de 500 mg."):
+        import datetime as _dt
+
+        from pharmeazor.schemas import Authority, Citation, Passage, Provenance
+
+        return Citation(
+            passage=Passage(
+                passage_id="p1",
+                doc_id="d1",
+                text=texte,
+                provenance=Provenance(
+                    source_id="s",
+                    url="https://exemple",
+                    authority=Authority.OFFICIAL,
+                    collected_at=_dt.date(2026, 11, 13),
+                    country=pays,
+                ),
+            ),
+            quote=texte,
+        )
+
+    def test_une_source_algerienne_suffit(self):
+        r = check_sources_algeriennes([self._citation("DZ")])
+        assert r.verdict is Verdict.PASS
+
+    def test_algerienne_completee_par_etrangere_passe(self):
+        # C'est le cas voulu : l'étrangère complète, elle ne remplace pas.
+        r = check_sources_algeriennes([self._citation("DZ"), self._citation("FR")])
+        assert r.verdict is Verdict.PASS
+        assert "complet" in r.reason.lower()
+
+    def test_des_sources_etrangeres_seules_sont_signalees(self):
+        r = check_sources_algeriennes([self._citation("FR"), self._citation("FR")])
+        assert r.verdict is Verdict.FLAG
+        assert "FR" in r.reason
+
+    def test_le_signalement_n_est_pas_un_blocage(self):
+        # Une notice française reste une source sérieuse : refuser serait pire
+        # que répondre en le disant.
+        r = check_sources_algeriennes([self._citation("FR")])
+        assert r.verdict is not Verdict.BLOCK
+
+    def test_un_pays_inconnu_ne_compte_pour_personne(self):
+        # On ne devine pas la provenance d'une information médicale.
+        r = check_sources_algeriennes([self._citation("")])
+        assert r.verdict is Verdict.FLAG
+        assert "provenance" in r.reason.lower()
+
+    def test_sans_passage_cite_il_n_y_a_rien_a_situer(self):
+        assert check_sources_algeriennes([]).verdict is Verdict.PASS

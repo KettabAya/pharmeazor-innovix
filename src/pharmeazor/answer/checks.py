@@ -24,6 +24,7 @@ __all__ = [
     "check_out_of_scope",
     "check_patient_context",
     "check_budget",
+    "check_sources_algeriennes",
     "run_all",
 ]
 
@@ -219,13 +220,67 @@ def check_budget() -> CheckResult:
     return CheckResult(Verdict.PASS, f"Appels au modèle : {appels}/{MAX_LLM_CALLS}.")
 
 
+#: Les pays dont une source est algerienne.
+PAYS_ALGERIE = "DZ"
+
+
+def check_sources_algeriennes(citations: list[Citation]) -> CheckResult:
+    """La reponse tient-elle a des sources etrangeres seules ?
+
+    La regle du projet dit : << etrangeres : complement, jamais substitut >>.
+    Elle est appliquee au classement, qui fait remonter l'algerien. Mais quand
+    aucune source algerienne ne couvre le point demande, la reponse se fonde
+    sur l'etranger seul -- et rien ne le dit au pharmacien.
+
+    Ce n'est pas une erreur : une notice francaise reste une source serieuse,
+    et refuser serait pire que repondre. C'est un FLAG, pas un BLOCK, et
+    l'enseignant demande exactement cela : << vous affichez les deux avec le
+    pays et la source >>.
+
+    Un passage sans pays connu ne compte pour aucun des deux : on ne devine
+    pas la provenance d'une information medicale.
+    """
+    if not citations:
+        return CheckResult(Verdict.PASS, "Pas de passage cite : rien a situer.")
+
+    pays = [
+        (c.passage.provenance.country or "").strip().upper()
+        for c in citations
+    ]
+    algeriennes = [p for p in pays if p == PAYS_ALGERIE]
+    etrangeres = [p for p in pays if p and p != PAYS_ALGERIE]
+    inconnues = len(pays) - len(algeriennes) - len(etrangeres)
+
+    if algeriennes:
+        detail = f"{len(algeriennes)} source(s) algerienne(s) sur {len(pays)}"
+        if etrangeres:
+            detail += f", completees par {len(etrangeres)} etrangere(s)"
+        return CheckResult(Verdict.PASS, detail + ".")
+
+    if not etrangeres:
+        return CheckResult(
+            Verdict.FLAG,
+            f"Aucun pays connu sur les {len(pays)} passage(s) cite(s) : "
+            "la provenance ne peut pas etre affichee.",
+        )
+
+    liste = ", ".join(sorted(set(etrangeres)))
+    manque = f" ({inconnues} sans pays)" if inconnues else ""
+    return CheckResult(
+        Verdict.FLAG,
+        f"Reponse fondee sur des sources etrangeres seules : {liste}"
+        f"{manque}. Aucune source algerienne ne couvre ce point ; "
+        "a afficher comme complement, et a confirmer au RCP algerien.",
+    )
+
+
 def run_all(
     question: str,
     answer: str,
     citations: list[Citation],
     est_un_refus: bool = False,
 ) -> list[CheckResult]:
-    """Run the five guards and give back the five results.
+    """Run the six guards and give back the six results.
 
     The two that read only the question go first. A question we don't answer
     should not cost us an answer.
@@ -239,4 +294,5 @@ def run_all(
         check_budget(),
         check_sources_present(answer, citations, est_un_refus),
         check_numbers(answer, citations),
+        check_sources_algeriennes(citations),
     ]
