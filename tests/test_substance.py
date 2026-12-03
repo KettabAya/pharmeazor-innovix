@@ -252,3 +252,58 @@ class TestLaRegleDeCorrespondance:
         # produit : PARACETAMOL/CODEINE est d'abord un paracetamol.
         assert concerne_molecule("PARACETAMOL/CODEINE", ("PARACETAMOL",))
         assert not concerne_molecule("PARACETAMOL/CODEINE", ("CODEINE",))
+
+class TestLesTroisSelsDuPerindopril:
+    """Le registre ecrit le perindopril sous trois sels. Seule l'arginine etait
+    reconnue : une question sur le perindopril ne trouvait qu'un tiers de ses
+    vingt-cinq produits, et les deux autres passaient pour d'autres substances.
+    """
+
+    @pytest.mark.parametrize(
+        "ecriture",
+        [
+            "PERINDOPRIL ARGININE",
+            "PERINDOPRIL ERBUMINE",
+            "PERINDOPRIL TER-BUTYLAMINE",
+        ],
+    )
+    def test_les_trois_donnent_la_meme_base(self, ecriture):
+        assert parse_inn(ecriture).base == "PERINDOPRIL"
+
+    def test_meme_dans_une_association(self):
+        assert parse_inn("PERINDOPRIL TER-BUTYLAMINE/INDAPAMIDE").base == "PERINDOPRIL"
+
+
+class TestLaBaseNommeeApresExprimeEn:
+    """<< EXPRIME EN >> nomme la base, mais celle-ci porte parfois son propre sel.
+
+    << CEFIXIME TRIHYDRATE EXPRIME EN CEFIXIME ANHYDRE >> donnait
+    << CEFIXIME ANHYDRE >>, distinct de << CEFIXIME >> pour toute comparaison.
+    """
+
+    @pytest.mark.parametrize(
+        "ecriture, base",
+        [
+            ("CEFIXIME TRIHYDRATE EXPRIME EN CEFIXIME ANHYDRE", "CEFIXIME"),
+            ("AMLODIPINE BESILATE EXPRIME EN AMLODIPINE", "AMLODIPINE"),
+            ("DICLOFENAC DIETHYLAMINE EXPRIME EN DICLOFENAC SODIQUE", "DICLOFENAC"),
+        ],
+    )
+    def test_le_sel_de_la_base_est_retire_lui_aussi(self, ecriture, base):
+        assert parse_inn(ecriture).base == base
+
+
+class TestAutresFormesDuRegistre:
+    @pytest.mark.parametrize(
+        "ecriture, base",
+        [
+            ("GENTAMICINE MICRONISEE", "GENTAMICINE"),
+            ("TRAMADOL CAMPHOSULFONATE", "TRAMADOL"),
+        ],
+    )
+    def test_une_forme_n_est_pas_une_substance(self, ecriture, base):
+        # Une finesse de broyage ou un sel de plus ne font pas un autre produit.
+        assert parse_inn(ecriture).base == base
+
+    def test_une_substance_sans_sel_reste_intacte(self):
+        assert parse_inn("PARACETAMOL").base == "PARACETAMOL"

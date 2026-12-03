@@ -92,6 +92,20 @@ _FORMES_SALINES = (
     "GLUCONATE",
     "STEARATE",
     "ARGININE",
+    # Les trois sels du perindopril. Seule l'arginine etait reconnue, si bien
+    # que PERINDOPRIL TER-BUTYLAMINE et PERINDOPRIL ERBUMINE passaient pour
+    # d'autres substances : une question sur le perindopril ne trouvait que
+    # le tiers de ses produits.
+    "TER-BUTYLAMINE",
+    "TERBUTYLAMINE",
+    "ERBUMINE",
+    # Autres formes rencontrees au registre.
+    "LYSINE",
+    "CAMPHOSULFONATE",
+    "SESQUIHYDRATEE",
+    # Une finesse de broyage, pas une substance.
+    "MICRONISEE",
+    "MICRONISE",
     # Ecritures anglaises du registre. Le ministere alterne les deux langues :
     # DICLOFENAC POTASSIQUE et DICLOFENAC POTASSIUM designent le meme sel.
     # Sans ces trois mots, 7 produits sortaient avec une forme saline vide,
@@ -163,11 +177,15 @@ def _extraire_base_et_sel(morceau: str) -> tuple[str, str, bool, str]:
     # "<sel> EXPRIME EN <base>" : la base est explicitement nommee apres.
     m = _EXPRIME_EN.search(texte)
     if m:
-        base = m.group("base").strip()
+        # La base nommee apres porte parfois elle-meme une forme saline :
+        # "CEFIXIME TRIHYDRATE EXPRIME EN CEFIXIME ANHYDRE" donnait
+        # "CEFIXIME ANHYDRE", distinct de "CEFIXIME" pour toute comparaison.
+        base, sel_de_la_base = _separer_formes_salines(m.group("base").strip())
         sel = texte[: m.start()].strip()
         # Le sel contient souvent la base : "AMOXICILLINE TRIHYDRATEE".
         sel_mots = [w for w in sel.split() if _sans_accents(w).upper() in _FORMES_SALINES]
-        return base, " ".join(sel_mots), False, "exprime_en"
+        sel_mots += [w for w in sel_de_la_base.split() if w not in sel_mots]
+        return _retirer_de(base), " ".join(sel_mots), False, "exprime_en"
 
     # "<base> SOUS FORME DE <sel>"
     m = _SOUS_FORME.match(texte)
@@ -183,16 +201,30 @@ def _extraire_base_et_sel(morceau: str) -> tuple[str, str, bool, str]:
         if re.match(r"^OU\b", dedans, re.I):
             return avant, "", True, "synonyme_entre_parentheses"
         sel_mots = [w for w in avant.split() if _sans_accents(w).upper() in _FORMES_SALINES]
-        return dedans, " ".join(sel_mots), False, "parenthese"
+        base, sel_de_la_base = _separer_formes_salines(dedans)
+        sel_mots += [w for w in sel_de_la_base.split() if w not in sel_mots]
+        return _retirer_de(base), " ".join(sel_mots), False, "parenthese"
 
     # Substance simple, eventuellement suivie d'une forme saline.
-    mots = texte.split()
-    sel_mots = [w for w in mots if _sans_accents(w).upper() in _FORMES_SALINES]
-    if sel_mots:
-        base = " ".join(w for w in mots if w not in sel_mots)
-        return _retirer_de(base), " ".join(sel_mots), False, "sel_accole"
+    base, sel = _separer_formes_salines(texte)
+    if sel:
+        return _retirer_de(base), sel, False, "sel_accole"
 
     return texte, "", False, "simple"
+
+
+def _separer_formes_salines(texte: str) -> tuple[str, str]:
+    """Separer ce qui nomme la substance de ce qui nomme sa forme saline.
+
+    Rend (base, sel). Les deux peuvent etre vides : un texte entierement fait
+    de formes salines n'a pas de base, et une substance sans sel n'en a pas.
+    """
+    mots = texte.split()
+    sel_mots = [w for w in mots if _sans_accents(w).upper() in _FORMES_SALINES]
+    if not sel_mots:
+        return texte, ""
+    base = " ".join(w for w in mots if w not in sel_mots)
+    return base, " ".join(sel_mots)
 
 
 def _retirer_de(base: str) -> str:
@@ -294,6 +326,8 @@ _FAUTES_DE_DCI: dict[str, str] = {
     "ACETYLSALICYTIQUE": "ACETYLSALICYLIQUE",
     "AMPLODIPINE": "AMLODIPINE",
     "CIOROFLOXACINE": "CIPROFLOXACINE",
+    # Un 2 frappe a la place du E accentue, une fois au classeur d'aout.
+    "TRIHYDRAT2E": "TRIHYDRATEE",
 }
 
 
