@@ -185,6 +185,72 @@ def targeted(inn: str, targets: tuple[str, ...]) -> bool:
     return concerne_molecule(inn, targets)
 
 
+#: Le registre des identifiants : une ligne par produit, gardee entre deux
+#: executions.
+IDENTIFIANTS = REFERENCE / "drug_ids.csv"
+
+
+def cle_du_produit(numero: str, marque: str) -> tuple[str, str]:
+    """Ce qui designe un produit d'une version de nomenclature a l'autre.
+
+    Le numero d'enregistrement suffirait presque : il est present sur les 863
+    produits et un seul est partage, par CLAMOXYPEN ENFANTS et CLAMOXYPEN
+    NOURISSONS, deux presentations d'une meme autorisation. La marque les
+    separe, et la paire est unique sur tout le catalogue.
+    """
+    return (normaliser_texte(numero).upper(), normaliser_texte(marque).upper())
+
+
+def charger_identifiants() -> dict[tuple[str, str], str]:
+    """Les identifiants deja attribues, lus au registre.
+
+    Le numero etait auparavant tire du rang de la ligne dans le classeur du
+    ministere. Mesure entre les versions de juin et d'aout : 661 produits sur
+    860 changent de rang d'une version a l'autre, ce qui aurait fait designer
+    a chaque identifiant un autre medicament a la prochaine nomenclature. Le
+    registre fige l'attribution : un produit garde son numero tant qu'il garde
+    son enregistrement.
+    """
+    if not IDENTIFIANTS.exists():
+        return {}
+    with IDENTIFIANTS.open(encoding="utf-8", newline="") as fichier:
+        return {
+            cle_du_produit(ligne["registration_no"], ligne["brand_name"]): ligne["drug_id"]
+            for ligne in csv.DictReader(fichier)
+            if ligne.get("drug_id")
+        }
+
+
+def identifiant_de(row, attribues: dict[tuple[str, str], str],
+                   nouveaux: list[tuple[str, str, str]]) -> str:
+    """L'identifiant de ce produit : celui qu'il avait, ou le premier libre.
+
+    Un numero libere par un produit retire n'est jamais repris : il designerait
+    alors deux medicaments selon la date, et les passages deja indexes
+    parleraient du mauvais.
+    """
+    cle = cle_du_produit(row.registration_no, row.brand_name)
+    if cle in attribues:
+        return attribues[cle]
+    prochain = 1 + max(
+        (int(i.removeprefix("DZ-")) for i in attribues.values() if i.startswith("DZ-")),
+        default=0,
+    )
+    identifiant = f"DZ-{prochain:04d}"
+    attribues[cle] = identifiant
+    nouveaux.append((identifiant, cle[0], cle[1]))
+    return identifiant
+
+
+def ecrire_identifiants(attribues: dict[tuple[str, str], str]) -> None:
+    """Reecrire le registre, pour que les nouveaux produits y entrent aussi."""
+    with IDENTIFIANTS.open("w", encoding="utf-8", newline="") as fichier:
+        writer = csv.writer(fichier)
+        writer.writerow(["drug_id", "registration_no", "brand_name"])
+        for (numero, marque), identifiant in sorted(attribues.items(), key=lambda x: x[1]):
+            writer.writerow([identifiant, numero, marque])
+
+
 def entierement_au_perimetre(inn: str, targets: tuple[str, ...]) -> bool:
     """Toutes les substances du produit figurent-elles a la liste demandee ?
 
@@ -279,22 +345,16 @@ def extract_nomenclature(targets: tuple[str, ...]) -> list[dict]:
     puisse jamais etre propose comme equivalent.
     """
     rows: list[dict] = []
-    # Le numero suit TOUTES les lignes qui relevent d'une molecule demandee,
-    # y compris celles qu'on n'ecrit pas. Sans cela, ecarter une ligne
-    # decalerait toutes les suivantes : 850 identifiants sur 863 designeraient
-    # un autre produit, et les 8 895 passages qui les citent parleraient du
-    # mauvais medicament. Les lignes ecartees laissent un trou dans la
-    # numerotation, ce qui est sans consequence et se relit.
-    rang = 0
+    attribues = charger_identifiants()
+    nouveaux: list[tuple[str, str, str]] = []
     for book in [classeur_le_plus_recent(bavard=True)]:
         for row in read_workbook(book, sheets={"nomenclature"}):
             if not targeted(row.inn, targets):
                 continue
-            rang += 1
             if not entierement_au_perimetre(row.inn, targets):
                 continue
             rows.append({
-                "drug_id": f"DZ-{rang:04d}",
+                "drug_id": identifiant_de(row, attribues, nouveaux),
                 "therapeutic_class": therapeutic_class(row.inn),
                 "inn": normaliser_texte(row.inn),
                 "brand_name": normaliser_texte(row.brand_name),
@@ -319,6 +379,13 @@ def extract_nomenclature(targets: tuple[str, ...]) -> list[dict]:
         writer = csv.DictWriter(fh, fieldnames=PRODUCT_FIELDS)
         writer.writeheader()
         writer.writerows(rows)
+
+    ecrire_identifiants(attribues)
+    if nouveaux:
+        print(f"      {len(nouveaux)} nouveau(x) produit(s) au registre des identifiants :")
+        for identifiant, numero, marque in nouveaux[:5]:
+            print(f"         {identifiant}  {numero}  {marque}")
+
     return rows
 
 
