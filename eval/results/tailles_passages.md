@@ -1,6 +1,6 @@
 # Taille des passages — ce qu'elle change
 
-Corpus : 69102 passages, longueur médiane 1277 caractères.
+Corpus : 69278 passages, longueur médiane 1277 caractères.
 Questions : les 15 questions avec réponse du jeu officiel.
 Un succès = la bonne section figure dans les trois premiers résultats.
 
@@ -9,10 +9,10 @@ le corpus entier une fois par taille.
 
 | Taille visée | Passages obtenus | Trouvés /15 | Rang moyen |
 |---|---|---|---|
-| 300 caractères | 294670 | 5 | 1.0 |
-| 600 caractères | 177556 | 5 | 1.0 |
-| 1200 caractères | 117452 | 4 | 1.0 |
-| *tel quel* | 69102 | 5 | 1.2 |
+| 300 caractères | 294799 | 5 | 1.0 |
+| 600 caractères | 177707 | 5 | 1.0 |
+| 1200 caractères | 117628 | 4 | 1.0 |
+| *tel quel* | 69278 | 5 | 1.2 |
 
 Le meilleur des trois découpages est **300 caractères** (5/15, rang moyen 1.0).
 
