@@ -16,7 +16,29 @@ from pathlib import Path
 from ..config import settings
 from ..schemas import Authority
 
-__all__ = ["SourceAccess", "SourceSpec", "SourceRegistry", "assert_collectable"]
+__all__ = [
+    "SOURCES_EQUIVALENTES",
+    "SourceAccess",
+    "SourceSpec",
+    "SourceRegistry",
+    "assert_collectable",
+]
+
+
+#: Le nom qu'un passage donne a sa source, et celui que ce registre lui donne.
+#:
+#: Les passages n'ecrivent pas l'identifiant tel qu'il est declare ici :
+#: << ansm >> y recouvre le thesaurus des interactions, et << bdm_france >> est
+#: le nom que la collecte a donne a la base de donnees publique francaise. Sans
+#: cette table, 61 301 passages restent sans pays et sans source nommee.
+#:
+#: Elle vit ici, a cote du registre qu'elle traduit, et non dans chacun des
+#: fichiers qui en ont besoin : deux copies finiraient par ne plus dire la meme
+#: chose, et c'est la provenance des citations qui en souffrirait.
+SOURCES_EQUIVALENTES = {
+    "ansm": "ansm_thesaurus",
+    "bdm_france": "ansm_bdpm",
+}
 
 
 class SourceAccess:

@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import json
 import unicodedata
+from functools import lru_cache
 from pathlib import Path
 
 from pharmeazor.answer.checks import Verdict, run_all
 from pharmeazor.answer.llm_client import ask_llm
+from pharmeazor.collect.registry import SOURCES_EQUIVALENTES, SourceRegistry
 from pharmeazor.normalize.substance import parse_inn
 from pharmeazor.registry import interactions_of, resolve_dci, resolve_drug_ids
 from pharmeazor.retrieve.bm25 import load_passages_index
@@ -211,6 +213,77 @@ def _make_citations(passages: list[dict]):
     return citations
 
 
+#: Combien de caracteres de passage une citation montre.
+LONGUEUR_CITATION = 200
+
+
+@lru_cache(maxsize=1)
+def _registre_des_sources() -> dict[str, tuple[str, str]]:
+    """Le nom et le pays de chaque source, lus une fois au registre.
+
+    Le registre est deja la seule autorite sur ce point : les noms officiels y
+    sont ecrits avec leur pays. Les reecrire ici en ferait une deuxieme liste a
+    tenir a jour, et c'est la provenance affichee au pharmacien qui finirait
+    par mentir.
+
+    Un registre illisible ne doit pas faire tomber une reponse : on rend une
+    table vide, et l'identifiant de la source s'affiche a defaut de son nom.
+    """
+    try:
+        registre = SourceRegistry.load()
+    except Exception:  # noqa: BLE001 - registre absent, illisible, ou sans PyYAML
+        return {}
+    return {s.source_id: (s.name, s.country) for s in registre}
+
+
+def source_et_pays(passage: dict) -> tuple[str, str]:
+    """De quelle source et de quel pays vient ce passage ?
+
+    L'enseignant demande : << vous affichez les deux avec le pays et la
+    source >>. Mesure du 03/12/2026 : 60 840 des 69 035 passages n'ecrivent
+    aucun ``source_name``, seulement un ``source_id``. Les citations sortaient
+    donc sans provenance pour 88 % du corpus -- un pharmacien lisait une
+    contre-indication sans savoir si elle venait du RCP algerien ou d'une
+    notice francaise.
+
+    Ce que le passage ecrit lui-meme passe devant le registre : la collecte a
+    parfois note la version exacte du document.
+    """
+    identifiant = passage.get("source_id") or ""
+    declare = SOURCES_EQUIVALENTES.get(identifiant, identifiant)
+    nom, pays = _registre_des_sources().get(declare, ("", ""))
+    return (
+        passage.get("source_name") or nom or identifiant,
+        passage.get("country") or passage.get("pays") or pays,
+    )
+
+
+def citation_affichee(passage: dict) -> dict:
+    """La citation telle que le pharmacien la lit : texte, source, pays.
+
+    Quand le meme texte figure dans deux sources -- 4 528 passages --, l'index
+    ne garde que la mieux classee, mais ``sources_identiques`` retient les
+    deux. Les deux sont nommees ici, avec leur pays, puisque c'est exactement
+    ce que l'enseignant demande d'afficher.
+    """
+    nom, pays = source_et_pays(passage)
+    citation = {
+        "passage_id": passage.get("passage_id"),
+        "text": (passage.get("text") or "")[:LONGUEUR_CITATION],
+        "source_name": nom,
+        "country": pays,
+        "authority": passage.get("authority", 0),
+    }
+
+    identiques = passage.get("sources_identiques") or []
+    if len(identiques) > 1:
+        citation["sources_identiques"] = [
+            {"source_name": n, "country": c}
+            for n, c in (source_et_pays({"source_id": s}) for s in identiques)
+        ]
+    return citation
+
+
 def format_answer(question: str, answer_text: str, passages: list[dict], results) -> dict:
     """Format the final answer from the chain.
 
@@ -234,15 +307,7 @@ def format_answer(question: str, answer_text: str, passages: list[dict], results
         "status": status,
         "question": question,
         "answer": final,
-        "citations": [
-            {
-                "passage_id": p["passage_id"],
-                "text": p["text"][:200],
-                "source_name": p.get("source_name", ""),
-                "authority": p.get("authority", 0),
-            }
-            for p in passages
-        ],
+        "citations": [citation_affichee(p) for p in passages],
         "checks": [{"verdict": r.verdict.value, "reason": r.reason} for r in results],
     }
 

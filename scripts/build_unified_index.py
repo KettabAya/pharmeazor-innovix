@@ -28,6 +28,7 @@ from pathlib import Path
 
 import yaml
 
+from pharmeazor.collect.registry import SOURCES_EQUIVALENTES
 from pharmeazor.normalize.substance import parse_inn, substances_de
 
 RACINE = Path(__file__).resolve().parents[1]
@@ -61,16 +62,6 @@ BOILERPLATE_PREFIXES = (
     "ANNEXE I",
     "RESUME DES CARACTERISTIQUES",
 )
-
-
-#: Les passages n'ecrivent pas toujours l'identifiant tel que le registre le
-#: nomme : << ansm >> y recouvre le thesaurus et la base publique, << bdm_france >>
-#: est le nom que la collecte a donne a cette derniere. Sans cette table,
-#: 61 432 passages resteraient sans pays.
-SOURCES_EQUIVALENTES = {
-    "ansm": "ansm_thesaurus",
-    "bdm_france": "ansm_bdpm",
-}
 
 
 def _bases(*noms: str | None) -> tuple[str, ...]:
