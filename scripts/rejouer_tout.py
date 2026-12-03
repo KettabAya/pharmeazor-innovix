@@ -18,11 +18,23 @@ Options :
 from __future__ import annotations
 
 import argparse
+import contextlib
 import subprocess
 import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
+
+# La console Windows ecrit en cp1252, et ce script affiche des fleches et des
+# accents. Mesure du 03/12/2026 : `--lister` tombait sur
+#
+#     UnicodeEncodeError: 'charmap' codec can't encode character '←'
+#
+# a la premiere etape affichee, avant d'avoir rien dit d'utile. Les dix etapes
+# de la chaine etaient donc illisibles sur la machine ou la chaine se rejoue.
+for flux in (sys.stdout, sys.stderr):
+    with contextlib.suppress(AttributeError, OSError):
+        flux.reconfigure(encoding="utf-8", errors="replace")
 
 RACINE = Path(__file__).resolve().parents[1]
 
