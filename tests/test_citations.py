@@ -45,6 +45,23 @@ class TestSourceEtPays:
         _, pays = source_et_pays({"source_id": "bdm_france", "country": "DZ"})
         assert pays == "DZ"
 
+    def test_un_identifiant_ecrit_dans_source_name_n_est_pas_un_nom(self):
+        """Mesure du 03/12/2026 : `source_name` ne contient JAMAIS un nom.
+
+        Les deux seules valeurs du corpus sont 'anpp_rcp' (4 205 passages) et
+        'ansm' (3 990) -- les identifiants, recopies. Preferer ce champ au
+        registre faisait afficher « anpp_rcp » a la place de « RCP et notices
+        officiels - ANPP », et sur les sources algeriennes justement, celles
+        qui comptent le plus.
+        """
+        nom, pays = source_et_pays({"source_id": "anpp_rcp", "source_name": "anpp_rcp"})
+        assert nom != "anpp_rcp"
+        assert "ANPP" in nom and pays == "DZ"
+
+    def test_un_identifiant_de_la_table_de_traduction_non_plus(self):
+        nom, _ = source_et_pays({"source_id": "ansm", "source_name": "ansm"})
+        assert nom != "ansm" and nom
+
     def test_une_source_inconnue_du_registre_s_affiche_par_son_identifiant(self):
         # Mieux vaut « source_inedite » qu'une citation sans provenance.
         nom, _ = source_et_pays({"source_id": "source_inedite"})

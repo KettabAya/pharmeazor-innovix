@@ -236,6 +236,17 @@ def _registre_des_sources() -> dict[str, tuple[str, str]]:
     return {s.source_id: (s.name, s.country) for s in registre}
 
 
+def _est_un_identifiant(valeur: str) -> bool:
+    """Cette valeur est-elle un identifiant de source plutot qu'un nom ?
+
+    Un identifiant est declare au registre, ou traduit par la table des
+    equivalences. Tout le reste est pris pour un nom.
+    """
+    return bool(valeur) and (
+        valeur in SOURCES_EQUIVALENTES or valeur in _registre_des_sources()
+    )
+
+
 def source_et_pays(passage: dict) -> tuple[str, str]:
     """De quelle source et de quel pays vient ce passage ?
 
@@ -246,14 +257,25 @@ def source_et_pays(passage: dict) -> tuple[str, str]:
     contre-indication sans savoir si elle venait du RCP algerien ou d'une
     notice francaise.
 
-    Ce que le passage ecrit lui-meme passe devant le registre : la collecte a
-    parfois note la version exacte du document.
+    Ce que le passage ecrit lui-meme passe devant le registre -- mais a une
+    condition. Mesure du 03/12/2026 : ``source_name`` ne porte JAMAIS un nom.
+    Ses deux seules valeurs dans le corpus sont les identifiants recopies,
+    << anpp_rcp >> (4 205 passages) et << ansm >> (3 990). Le preferer au
+    registre affichait donc << anpp_rcp >> la ou le registre dit << RCP et
+    notices officiels - ANPP >>, et sur les sources algeriennes justement,
+    celles qui comptent le plus. Un champ qui ne contient qu'un identifiant
+    est donc ignore, et le registre reprend la main.
     """
     identifiant = passage.get("source_id") or ""
     declare = SOURCES_EQUIVALENTES.get(identifiant, identifiant)
     nom, pays = _registre_des_sources().get(declare, ("", ""))
+
+    ecrit = passage.get("source_name") or ""
+    if _est_un_identifiant(ecrit):
+        ecrit = ""
+
     return (
-        passage.get("source_name") or nom or identifiant,
+        ecrit or nom or identifiant,
         passage.get("country") or passage.get("pays") or pays,
     )
 
