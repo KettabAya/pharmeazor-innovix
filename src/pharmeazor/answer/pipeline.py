@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import unicodedata
 from pathlib import Path
 
 from pharmeazor.answer.checks import Verdict, run_all
@@ -89,6 +90,67 @@ def _concerne(p: dict, drug_ids: list[str], substances: list[str]) -> bool:
 PROFONDEUR_AVEC_FILTRE = 40
 PROFONDEUR_SANS_FILTRE = 3
 
+#: Les intitulés des rubriques du RCP, en français et en anglais.
+#:
+#: Ce vocabulaire vient de la structure du RCP — les mêmes rubriques dans tous
+#: les documents — et non des questions du jeu de test. Une question qui dit
+#: « contre-indications » demande cette rubrique-là, quel que soit le produit.
+#: L'ordre compte : du plus précis au plus général. « contre-indications »
+#: contient « indication », et serait lu comme une demande d'indications si
+#: celle-ci était examinée d'abord.
+RUBRIQUES: dict[str, tuple[str, ...]] = {
+    "contre_indications": (
+        "contre-indication", "contre indication", "contraindication",
+        "ne pas utiliser", "must not", "should not take",
+    ),
+    "effets_indesirables": (
+        "effet indésirable", "effets indésirables", "side effect",
+        "adverse", "undesirable", "secondaire",
+    ),
+    "interactions": ("interaction", "autres médicaments", "other medicines", "association"),
+    "posologie": ("posologie", "dose", "dosage", "administration", "how much"),
+    "indications": ("indication", "indiqué", "indicated", "traite", "treats"),
+}
+
+#: De combien un passage de la rubrique demandée passe devant les autres.
+#:
+#: BM25 ne distingue pas les rubriques : sur « contre-indications de MIBRAL »,
+#: les dix premiers résultats étaient des passages de posologie notés 12 à 20,
+#: et la première contre-indication arrivait au rang 38 avec 8,4. Mesuré sur le
+#: jeu de questions : 9/15 sans ce poids, 12/15 à partir de cinq, et rien de
+#: plus au-delà. Un poids plutôt qu'un filtre, pour qu'une rubrique vide ne
+#: fasse pas refuser une question à laquelle le corpus peut répondre.
+POIDS_RUBRIQUE = 5.0
+
+#: De combien le rang d'autorité pèse dans le classement.
+#:
+#: Applique la règle du projet — « étrangères : complément, jamais substitut » —
+#: sans jamais écarter une source : un passage français très pertinent passe
+#: toujours devant un passage algérien qui l'est peu.
+POIDS_AUTORITE = 0.15
+
+
+def rubrique_demandee(question: str) -> str | None:
+    """Quelle rubrique du RCP cette question demande-t-elle, si c'est lisible ?"""
+    q = _sans_accents(question).lower()
+    for section, mots in RUBRIQUES.items():
+        if any(_sans_accents(mot).lower() in q for mot in mots):
+            return section
+    return None
+
+
+def _sans_accents(texte: str) -> str:
+    decompose = unicodedata.normalize("NFKD", texte or "")
+    return "".join(c for c in decompose if not unicodedata.combining(c))
+
+
+def _poids(passage: dict, rubrique: str | None) -> float:
+    """Ce qui fait remonter un passage : sa rubrique d'abord, son autorité ensuite."""
+    poids = 1.0 + POIDS_AUTORITE * int(passage.get("authority") or 0)
+    if rubrique and passage.get("section_type") == rubrique:
+        poids *= POIDS_RUBRIQUE
+    return poids
+
 
 def retrieve(
     question: str,
@@ -101,17 +163,19 @@ def retrieve(
     profondeur = PROFONDEUR_AVEC_FILTRE if drug_ids else PROFONDEUR_SANS_FILTRE
     results = idx.search(question, top_k=top_k * profondeur)
     substances = substances or []
-    out: list[dict] = []
+    rubrique = rubrique_demandee(question)
+
+    retenus: list[tuple[float, dict]] = []
     for r in results:
         p = by_id.get(str(r.passage_id))
         if not p:
             continue
         if drug_ids and not _concerne(p, drug_ids, substances):
             continue
-        out.append({**p, "score": r.score})
-        if len(out) >= top_k:
-            break
-    return out
+        retenus.append((r.score * _poids(p, rubrique), {**p, "score": r.score}))
+
+    retenus.sort(key=lambda couple: -couple[0])
+    return [p for _, p in retenus[:top_k]]
 
 
 def generate_answer(question: str, passages: list[dict], interactions: list[dict]) -> str:
