@@ -52,3 +52,5 @@ dist/
 env/
 htmlcov/
 venv/
+data/processed/embeddings.partiel.npy
+data/processed/embeddings.partiel.json
