@@ -96,6 +96,38 @@ class TestCheckNumbers:
         )
         assert resultat.verdict is Verdict.BLOCK
 
+    def test_le_dosage_colle_au_nom_de_la_substance_ne_bloque_plus(self):
+        """Le cas reel du 03/12/2026, sur << interactions du MIBRAL 5 mg >>.
+
+        Le modele a ecrit << MIBRAL 5 mg (amlodipine 5 mg) >>. Le premier
+        5 mg etait mis de cote, le second non : il est colle au nom de la
+        SUBSTANCE, pas a celui de la marque. Une reponse juste, longue et
+        entierement citee etait bloquee sur ce seul chiffre.
+
+        La substance est resolue par le catalogue, comme la marque, et le
+        5 mg est dans la question. Les deux conditions tiennent.
+        """
+        resultat = check_numbers(
+            "Interactions pour MIBRAL 5 mg (amlodipine 5 mg) : les inhibiteurs "
+            "du CYP3A4 augmentent la concentration plasmatique [1].",
+            _citations(
+                "Les inhibiteurs du CYP3A4 augmentent la concentration "
+                "plasmatique d'amlodipine."
+            ),
+            ["MIBRAL", "AMLODIPINE"],
+            "Which drug interactions are mentioned for MIBRAL 5 mg?",
+        )
+        assert resultat.verdict is Verdict.PASS
+
+    def test_une_dose_absente_de_la_question_reste_bloquee_meme_pres_du_nom(self):
+        resultat = check_numbers(
+            "L'amlodipine 10 mg est la dose maximale [1].",
+            _citations("L'amlodipine est un inhibiteur calcique."),
+            ["MIBRAL", "AMLODIPINE"],
+            "Which drug interactions are mentioned for MIBRAL 5 mg?",
+        )
+        assert resultat.verdict is Verdict.BLOCK
+
     def test_sans_marque_le_garde_se_comporte_comme_avant(self):
         resultat = check_numbers(
             "La dose est de 999 mg.", _citations("La dose est de 500 mg.")

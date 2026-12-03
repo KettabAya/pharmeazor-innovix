@@ -235,6 +235,30 @@ class TestCompleterLaRubrique:
         candidats = [_p(f"ci{i}", "contre_indications") for i in range(4)]
         assert len(completer_la_rubrique(retenus, candidats, "contre_indications", 5)) == 5
 
+    def test_la_rubrique_pleine_ne_fait_pas_deborder_la_reponse(self):
+        """Mesure du 03/12/2026 : six questions du jeu depassaient top_k.
+
+        La rubrique retenue etait pleine, le complement ajoutait par-dessus,
+        et rien ne coupait. Sur << posologie du BIOPAMOX >>, trois passages
+        algeriens du produit etaient ajoutes devant cinq notices francaises
+        deja retenues : huit citations affichees pour top_k=5.
+
+        `top_k` est une borne, pas un souhait.
+        """
+        retenus = [_p(f"fr{i}", "posologie", autorite=2, drug="") for i in range(5)]
+        candidats = [_p(f"dz{i}", "posologie", autorite=1, drug="DZ-0752") for i in range(3)]
+        sortie = completer_la_rubrique(retenus, candidats, "posologie", 5, ["DZ-0752"])
+        assert len(sortie) == 5
+
+    def test_ce_qui_est_coupe_est_l_etranger_le_moins_autorise(self):
+        # Complement : l'etranger occupe les places qui restent, pas l'inverse.
+        retenus = [_p(f"fr{i}", "posologie", autorite=2, drug="") for i in range(5)]
+        candidats = [_p(f"dz{i}", "posologie", autorite=1, drug="DZ-0752") for i in range(3)]
+        sortie = completer_la_rubrique(retenus, candidats, "posologie", 5, ["DZ-0752"])
+        ids = [p["passage_id"] for p in sortie]
+        assert ids[:3] == ["dz0", "dz1", "dz2"]
+        assert ids[3:] == ["fr0", "fr1"]
+
     def test_aucun_passage_n_apparait_deux_fois(self):
         deja = _p("meme", "contre_indications")
         retenus = [deja] + [_p(str(i), "posologie") for i in range(4)]

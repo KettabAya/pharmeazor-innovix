@@ -256,8 +256,8 @@ def completer_la_rubrique(
 
     Le complement est prudent par construction :
       - il ne fait rien si la recherche a deja trouve son compte ;
-      - il ne retire jamais un passage de la rubrique demandee ;
-      - il ne prend que les places des passages d'une autre rubrique.
+      - il prend d'abord les places des passages d'une autre rubrique ;
+      - il ne rend jamais plus de passages que `top_k` n'en demande.
 
     Rend la liste d'origine, telle quelle, quand il n'y a rien a completer.
     """
@@ -299,6 +299,18 @@ def completer_la_rubrique(
         key=lambda p: _rang_pour_la_rubrique(p, drug_ids),
         reverse=True,
     )
+
+    # `top_k` est ce que l'appelant a demande, et c'est une borne, pas un
+    # souhait. Mesure du 03/12/2026 : sur six questions du jeu, la reponse
+    # affichait 6 ou 8 citations pour top_k=5 -- la rubrique retenue etait
+    # pleine, le complement ajoutait par-dessus, et rien ne coupait. Sur
+    # << posologie du BIOPAMOX >> : trois passages algeriens du produit ajoutes
+    # devant cinq notices francaises deja retenues, huit en tout.
+    #
+    # Le groupe etant classe produit demande puis rang, couper par la fin
+    # retire le moins autorise et l'etranger d'abord. C'est la definition du
+    # complement : l'etranger occupe les places qui restent.
+    groupe = groupe[:top_k]
 
     autres = [p for p in retenus if p.get("section_type") != rubrique]
     place = max(0, top_k - len(groupe))
@@ -675,9 +687,13 @@ def answer(question: str) -> dict:
     )
 
     citations = _make_citations(passages)
-    # Les marques nues : le garde des chiffres doit savoir ou s'arrete le nom
-    # du produit et ou commence une affirmation chiffree.
-    marques = [sans_dosage(nom) or nom for nom in drug_names]
+    # Les noms nus, marque ET substance : le garde des chiffres doit savoir ou
+    # s'arrete la designation du produit et ou commence une affirmation
+    # chiffree. Mesure du 03/12/2026 : sur << interactions du MIBRAL 5 mg >>,
+    # le modele a ecrit << MIBRAL 5 mg (amlodipine 5 mg) >>. Le premier 5 mg
+    # etait mis de cote, le second non -- il est colle au nom de la substance,
+    # pas a celui de la marque -- et une reponse juste et citee etait bloquee.
+    marques = [sans_dosage(nom) or nom for nom in drug_names] + list(substances)
     results = run_all(
         question,
         answer_text,
