@@ -169,6 +169,82 @@ def _poids(passage: dict, rubrique: str | None) -> float:
     return poids
 
 
+#: Combien de passages de la rubrique demandee sont garantis dans la reponse.
+#:
+#: Trois sur cinq : la majorite va a ce qui est demande, et deux places
+#: restent a ce que la recherche a juge le plus proche de la question. Le
+#: chiffre n'a pas ete cherche sur le jeu de test -- c'est le partage le plus
+#: simple qui laisse les deux voies s'exprimer.
+PLACES_RESERVEES = 3
+
+
+def _autorite_de(passage: dict) -> int:
+    try:
+        return int(passage.get("authority") or passage.get("autorite") or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def passages_de_la_rubrique(
+    by_id: dict[str, dict],
+    rubrique: str,
+    drug_ids: list[str],
+    substances: list[str],
+) -> list[dict]:
+    """Les passages de ce produit qui appartiennent a la rubrique demandee.
+
+    Classes par rang d'autorite decroissant, ce qui applique la regle du
+    projet a la lettre : l'officiel algerien d'abord, l'etranger en
+    complement et jamais en substitut.
+    """
+    trouves = [
+        p
+        for p in by_id.values()
+        if p.get("section_type") == rubrique and _concerne(p, drug_ids, substances)
+    ]
+    trouves.sort(key=lambda p: -_autorite_de(p))
+    return trouves
+
+
+def completer_la_rubrique(
+    retenus: list[dict],
+    candidats: list[dict],
+    rubrique: str | None,
+    top_k: int,
+) -> list[dict]:
+    """Garantir a la rubrique demandee sa place, sans defaire la recherche.
+
+    BM25 compare des mots. Une question anglaise sur les contre-indications ne
+    partage aucun mot avec un corpus francais : les 598 passages de
+    contre-indications de DOLIPRANE notaient zero, et `search` ecarte tout
+    score nul. Aucun poids ne pouvait les remonter, puisqu'ils n'etaient pas
+    candidats.
+
+    Le complement est prudent par construction :
+      - il ne fait rien si la recherche a deja trouve son compte ;
+      - il ne retire jamais un passage de la rubrique demandee ;
+      - il ne prend que les places des passages d'une autre rubrique.
+
+    Rend la liste d'origine, telle quelle, quand il n'y a rien a completer.
+    """
+    if not rubrique or not candidats:
+        return retenus
+
+    deja = [p for p in retenus if p.get("section_type") == rubrique]
+    manque = min(PLACES_RESERVEES, top_k) - len(deja)
+    if manque <= 0:
+        return retenus
+
+    vus = {str(p.get("passage_id")) for p in retenus}
+    ajouts = [p for p in candidats if str(p.get("passage_id")) not in vus][:manque]
+    if not ajouts:
+        return retenus
+
+    autres = [p for p in retenus if p.get("section_type") != rubrique]
+    place = max(0, top_k - len(deja) - len(ajouts))
+    return deja + ajouts + autres[:place]
+
+
 def retrieve(
     question: str,
     drug_ids: list[str],
@@ -192,7 +268,18 @@ def retrieve(
         retenus.append((r.score * _poids(p, rubrique), {**p, "score": r.score}))
 
     retenus.sort(key=lambda couple: -couple[0])
-    return [p for _, p in retenus[:top_k]]
+    trouves = [p for _, p in retenus[:top_k]]
+
+    # La question nomme une rubrique et le produit est resolu : cette rubrique
+    # doit etre representee, meme si aucun de ses mots n'est dans la question.
+    if rubrique and drug_ids:
+        trouves = completer_la_rubrique(
+            trouves,
+            passages_de_la_rubrique(by_id, rubrique, drug_ids, substances),
+            rubrique,
+            top_k,
+        )
+    return trouves
 
 
 def generate_answer(question: str, passages: list[dict], interactions: list[dict]) -> str:

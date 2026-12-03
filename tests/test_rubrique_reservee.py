@@ -1,0 +1,154 @@
+"""Quand la question nomme une rubrique, cette rubrique est representee.
+
+Mesure du 03/12/2026, sur la question brute et sans rien injecter :
+
+    contre_indications : 0/3
+    effets_indesirables: 1/3
+    indications        : 3/3
+    posologie          : 3/3
+    interactions       : 3/3
+
+Diagnostic de l'echec, sur « What are the contraindications of DOLIPRANE
+2.4%? » :
+
+    rubrique lue dans la question                 : contre_indications  (ok)
+    passages contre_indications de DOLIPRANE      : 598
+    les memes dans le BM25 top-200                : 0
+    les memes dans le BM25 top-2000               : 0
+    passages du corpus portant « contre-indication »  : 339
+    passages du corpus portant « contraindication »   : 0
+
+Les questions sont en anglais, le corpus en francais. BM25 compare des mots :
+« contraindications » et « contre-indications » n'en partagent aucun, les
+598 passages notent zero, et `search` ecarte tout score nul. `POIDS_RUBRIQUE`
+ne pouvait rien y faire -- un poids ne remonte que ce qui est deja candidat.
+
+La question, elle, est structuree : un produit et une rubrique. Le corpus
+l'est aussi -- chaque passage porte son `section_type`. On y repond donc par
+la structure et non par les mots : les passages du produit qui appartiennent
+a la rubrique demandee deviennent candidats, classes par rang d'autorite,
+l'officiel algerien d'abord.
+
+Ce n'est pas l'adaptateur de mots-cles que l'enseignant demande de ne pas
+ajuster sur le jeu de test : aucune requete n'est reecrite, aucun mot n'est
+ajoute. `RUBRIQUES` existait deja et vient de la structure du RCP, les memes
+cinq rubriques dans tous les documents.
+
+Le complement est prudent : il ne retire jamais un passage de la rubrique
+demandee, et n'intervient pas quand la recherche en a deja trouve assez.
+"""
+
+import pytest
+
+from pharmeazor.answer.pipeline import (
+    PLACES_RESERVEES,
+    completer_la_rubrique,
+    passages_de_la_rubrique,
+)
+
+
+def _p(pid, section, autorite=3, drug="DZ-0001"):
+    return {
+        "passage_id": pid,
+        "section_type": section,
+        "authority": str(autorite),
+        "drug_id": drug,
+        "text": f"{section} {pid}",
+    }
+
+
+class TestPassagesDeLaRubrique:
+    @staticmethod
+    def _corpus():
+        return {
+            "a": _p("a", "contre_indications", autorite=2),
+            "b": _p("b", "contre_indications", autorite=5),
+            "c": _p("c", "contre_indications", autorite=3),
+            "d": _p("d", "posologie", autorite=5),
+            "e": _p("e", "contre_indications", autorite=5, drug="DZ-9999"),
+        }
+
+    def test_l_autorite_la_plus_haute_vient_en_tete(self):
+        # La regle du projet : l'officiel algerien d'abord, l'etranger ensuite.
+        trouves = passages_de_la_rubrique(
+            self._corpus(), "contre_indications", ["DZ-0001"], []
+        )
+        assert [p["passage_id"] for p in trouves] == ["b", "c", "a"]
+
+    def test_une_autre_rubrique_n_est_jamais_prise(self):
+        trouves = passages_de_la_rubrique(
+            self._corpus(), "contre_indications", ["DZ-0001"], []
+        )
+        assert all(p["section_type"] == "contre_indications" for p in trouves)
+
+    def test_un_autre_produit_n_est_jamais_pris(self):
+        trouves = passages_de_la_rubrique(
+            self._corpus(), "contre_indications", ["DZ-0001"], []
+        )
+        assert "e" not in [p["passage_id"] for p in trouves]
+
+    def test_un_passage_sans_identifiant_passe_par_sa_substance(self):
+        corpus = {
+            "x": {
+                "passage_id": "x",
+                "section_type": "contre_indications",
+                "dci_bases": ["PARACETAMOL"],
+                "authority": "2",
+                "text": "x",
+            }
+        }
+        trouves = passages_de_la_rubrique(
+            corpus, "contre_indications", ["DZ-0001"], ["PARACETAMOL"]
+        )
+        assert [p["passage_id"] for p in trouves] == ["x"]
+
+
+class TestCompleterLaRubrique:
+    def test_la_recherche_qui_a_deja_trouve_n_est_pas_touchee(self):
+        retenus = [_p(str(i), "contre_indications") for i in range(5)]
+        candidats = [_p("neuf", "contre_indications", autorite=5)]
+        assert (
+            completer_la_rubrique(retenus, candidats, "contre_indications", 5) is retenus
+        )
+
+    def test_une_rubrique_absente_est_completee(self):
+        retenus = [_p(str(i), "posologie") for i in range(5)]
+        candidats = [_p(f"ci{i}", "contre_indications", autorite=5) for i in range(4)]
+        sortie = completer_la_rubrique(retenus, candidats, "contre_indications", 5)
+        ajoutes = [p for p in sortie if p["section_type"] == "contre_indications"]
+        assert len(ajoutes) == PLACES_RESERVEES
+
+    def test_la_rubrique_demandee_vient_en_tete(self):
+        retenus = [_p(str(i), "posologie") for i in range(5)]
+        candidats = [_p("ci", "contre_indications", autorite=5)]
+        sortie = completer_la_rubrique(retenus, candidats, "contre_indications", 5)
+        assert sortie[0]["passage_id"] == "ci"
+
+    def test_la_reponse_ne_depasse_jamais_le_nombre_demande(self):
+        retenus = [_p(str(i), "posologie") for i in range(5)]
+        candidats = [_p(f"ci{i}", "contre_indications") for i in range(4)]
+        assert len(completer_la_rubrique(retenus, candidats, "contre_indications", 5)) == 5
+
+    def test_aucun_passage_n_apparait_deux_fois(self):
+        deja = _p("meme", "contre_indications")
+        retenus = [deja] + [_p(str(i), "posologie") for i in range(4)]
+        candidats = [deja, _p("autre", "contre_indications")]
+        sortie = completer_la_rubrique(retenus, candidats, "contre_indications", 5)
+        ids = [p["passage_id"] for p in sortie]
+        assert len(ids) == len(set(ids))
+
+    def test_un_passage_de_la_rubrique_n_est_jamais_retire(self):
+        garde = _p("garde", "contre_indications")
+        retenus = [_p(str(i), "posologie") for i in range(4)] + [garde]
+        candidats = [_p(f"ci{i}", "contre_indications") for i in range(3)]
+        sortie = completer_la_rubrique(retenus, candidats, "contre_indications", 5)
+        assert "garde" in [p["passage_id"] for p in sortie]
+
+    @pytest.mark.parametrize("rubrique", [None, ""])
+    def test_sans_rubrique_lue_rien_ne_change(self, rubrique):
+        retenus = [_p("a", "posologie")]
+        assert completer_la_rubrique(retenus, [], rubrique, 5) is retenus
+
+    def test_sans_candidat_rien_ne_change(self):
+        retenus = [_p("a", "posologie")]
+        assert completer_la_rubrique(retenus, [], "contre_indications", 5) is retenus
