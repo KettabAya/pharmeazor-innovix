@@ -125,9 +125,7 @@ def _noms_du_catalogue() -> tuple[str, ...]:
         for ligne in _table("name_index")
         if (ligne.get("kind") or "").lower() in ("brand", "inn")
     }
-    return tuple(
-        sorted((n for n in noms if len(n) >= LONGUEUR_NOM_CHERCHE), key=len, reverse=True)
-    )
+    return tuple(sorted((n for n in noms if len(n) >= LONGUEUR_NOM_CHERCHE), key=len, reverse=True))
 
 
 def noms_dans(texte: str) -> list[str]:

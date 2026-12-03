@@ -141,9 +141,7 @@ def check_numbers(
 ) -> CheckResult:
     """Every number must be in one of the cited passages."""
     passages = [c.passage.text for c in citations]
-    a_verifier = sans_le_dosage_du_nom(
-        sans_marqueurs_de_citation(answer), marques or [], question
-    )
+    a_verifier = sans_le_dosage_du_nom(sans_marqueurs_de_citation(answer), marques or [], question)
     rapport = verify(a_verifier, passages)
     if rapport.passed:
         return CheckResult(Verdict.PASS, rapport.summary_fr())
@@ -337,10 +335,7 @@ def check_sources_algeriennes(citations: list[Citation]) -> CheckResult:
     if not citations:
         return CheckResult(Verdict.PASS, "Pas de passage cite : rien a situer.")
 
-    pays = [
-        (c.passage.provenance.country or "").strip().upper()
-        for c in citations
-    ]
+    pays = [(c.passage.provenance.country or "").strip().upper() for c in citations]
     algeriennes = [p for p in pays if p == PAYS_ALGERIE]
     etrangeres = [p for p in pays if p and p != PAYS_ALGERIE]
     inconnues = len(pays) - len(algeriennes) - len(etrangeres)

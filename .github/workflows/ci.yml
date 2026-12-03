@@ -56,4 +56,5 @@ jobs:
         run: ruff check src tests
 
       - name: Test
-        run: pytest --cov=src/pharmeazor --cov-report=term-missing
+        run: |
+          PYTHONPATH=. python -m pytest --cov=src/pharmeazor --cov-report=term-missing

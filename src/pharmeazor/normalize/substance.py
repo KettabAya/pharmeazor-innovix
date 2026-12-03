@@ -368,6 +368,7 @@ def concerne_molecule(inn: str | None, cibles: tuple[str, ...]) -> bool:
     base = corriger_fautes(parse_inn(texte).base.upper())
     return any(base.startswith(c) for c in cibles)
 
+
 def substances_de(inn: str | None) -> list[str]:
     """Les substances d'une DCI, séparées comme le registre les écrit.
 

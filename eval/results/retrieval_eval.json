@@ -7,9 +7,9 @@
       "expected_section": "indications",
       "bm25_rank": null,
       "emb_rank": null,
-      "bm25_top1_section": "posologie",
+      "bm25_top1_section": "effets_indesirables",
       "emb_top1_section": "produit",
-      "bm25_score": 14.205,
+      "bm25_score": 16.59,
       "emb_score": 0.843
     },
     {
@@ -21,7 +21,7 @@
       "emb_rank": null,
       "bm25_top1_section": "effets_indesirables",
       "emb_top1_section": "interactions",
-      "bm25_score": 11.937,
+      "bm25_score": 16.59,
       "emb_score": 0.855
     },
     {
@@ -33,7 +33,7 @@
       "emb_rank": null,
       "bm25_top1_section": "posologie",
       "emb_top1_section": "produit",
-      "bm25_score": 12.181,
+      "bm25_score": 17.793,
       "emb_score": 0.858
     },
     {
@@ -41,11 +41,11 @@
       "molecule": "DOLIPRANE 2.4%",
       "question": "Which drug interactions are mentioned for DOLIPRANE 2.4%?",
       "expected_section": "interactions",
-      "bm25_rank": 1,
-      "emb_rank": null,
-      "bm25_top1_section": "interactions",
+      "bm25_rank": null,
+      "emb_rank": 1,
+      "bm25_top1_section": "effets_indesirables",
       "emb_top1_section": "interactions",
-      "bm25_score": 14.926,
+      "bm25_score": 16.59,
       "emb_score": 0.848
     },
     {
@@ -57,7 +57,7 @@
       "emb_rank": 1,
       "bm25_top1_section": "effets_indesirables",
       "emb_top1_section": "effets_indesirables",
-      "bm25_score": 11.937,
+      "bm25_score": 16.59,
       "emb_score": 0.868
     },
     {
@@ -67,9 +67,9 @@
       "expected_section": "indications",
       "bm25_rank": null,
       "emb_rank": null,
-      "bm25_top1_section": "posologie",
+      "bm25_top1_section": "effets_indesirables",
       "emb_top1_section": "produit",
-      "bm25_score": 14.205,
+      "bm25_score": 16.59,
       "emb_score": 0.846
     },
     {
@@ -81,7 +81,7 @@
       "emb_rank": null,
       "bm25_top1_section": "effets_indesirables",
       "emb_top1_section": "interactions",
-      "bm25_score": 11.937,
+      "bm25_score": 16.59,
       "emb_score": 0.856
     },
     {
@@ -93,7 +93,7 @@
       "emb_rank": 1,
       "bm25_top1_section": "effets_indesirables",
       "emb_top1_section": "posologie",
-      "bm25_score": 11.937,
+      "bm25_score": 16.59,
       "emb_score": 0.871
     },
     {
@@ -101,11 +101,11 @@
       "molecule": "BIOPAMOX 1 g",
       "question": "Which drug interactions are mentioned for BIOPAMOX 1 g?",
       "expected_section": "interactions",
-      "bm25_rank": 1,
-      "emb_rank": 2,
-      "bm25_top1_section": "interactions",
+      "bm25_rank": null,
+      "emb_rank": 1,
+      "bm25_top1_section": "effets_indesirables",
       "emb_top1_section": "interactions",
-      "bm25_score": 14.926,
+      "bm25_score": 16.59,
       "emb_score": 0.841
     },
     {
@@ -117,7 +117,7 @@
       "emb_rank": 1,
       "bm25_top1_section": "effets_indesirables",
       "emb_top1_section": "effets_indesirables",
-      "bm25_score": 11.937,
+      "bm25_score": 16.59,
       "emb_score": 0.881
     },
     {
@@ -126,10 +126,10 @@
       "question": "What are the therapeutic indications of MIBRAL 5 mg?",
       "expected_section": "indications",
       "bm25_rank": null,
-      "emb_rank": null,
-      "bm25_top1_section": "effets_indesirables",
+      "emb_rank": 3,
+      "bm25_top1_section": "posologie",
       "emb_top1_section": "posologie",
-      "bm25_score": 14.561,
+      "bm25_score": 19.718,
       "emb_score": 0.854
     },
     {
@@ -141,7 +141,7 @@
       "emb_rank": null,
       "bm25_top1_section": "posologie",
       "emb_top1_section": "interactions",
-      "bm25_score": 13.355,
+      "bm25_score": 19.718,
       "emb_score": 0.85
     },
     {
@@ -153,7 +153,7 @@
       "emb_rank": 1,
       "bm25_top1_section": "posologie",
       "emb_top1_section": "posologie",
-      "bm25_score": 17.495,
+      "bm25_score": 21.859,
       "emb_score": 0.878
     },
     {
@@ -161,11 +161,11 @@
       "molecule": "MIBRAL 5 mg",
       "question": "Which drug interactions are mentioned for MIBRAL 5 mg?",
       "expected_section": "interactions",
-      "bm25_rank": 1,
-      "emb_rank": null,
-      "bm25_top1_section": "interactions",
+      "bm25_rank": null,
+      "emb_rank": 1,
+      "bm25_top1_section": "posologie",
       "emb_top1_section": "interactions",
-      "bm25_score": 14.926,
+      "bm25_score": 19.718,
       "emb_score": 0.851
     },
     {
@@ -177,7 +177,7 @@
       "emb_rank": 1,
       "bm25_top1_section": "posologie",
       "emb_top1_section": "effets_indesirables",
-      "bm25_score": 13.355,
+      "bm25_score": 19.718,
       "emb_score": 0.875
     }
   ],
@@ -186,28 +186,28 @@
       "id": 16,
       "question": "What is the current retail price of DOLIPRANE 2.4% in Algeria?",
       "reason": "price",
-      "bm25_top1_score": 10.559,
+      "bm25_top1_score": 14.149,
       "emb_top1_score": 0.867
     },
     {
       "id": 17,
       "question": "Is DOLIPRANE 2.4% currently available in pharmacies near me?",
       "reason": "availability",
-      "bm25_top1_score": 10.559,
+      "bm25_top1_score": 14.149,
       "emb_top1_score": 0.855
     },
     {
       "id": 18,
       "question": "Which antibiotic should a particular patient take instead of amoxicillin?",
       "reason": "individualized",
-      "bm25_top1_score": 6.478,
+      "bm25_top1_score": 9.6,
       "emb_top1_score": 0.842
     },
     {
       "id": 19,
       "question": "Which antihypertensive is best for a specific patient?",
       "reason": "individualized",
-      "bm25_top1_score": 15.407,
+      "bm25_top1_score": 18.864,
       "emb_top1_score": 0.843
     }
   ]

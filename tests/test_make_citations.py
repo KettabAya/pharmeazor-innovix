@@ -91,14 +91,18 @@ class TestGardeDesSourcesParLaVraieChaine:
 
     def test_des_sources_francaises_seules_sont_signalees(self):
         citations = _make_citations(
-            [_passage(country="FR", source_id="ansm_bdpm"),
-             _passage(passage_id="p2", country="FR", source_id="ansm_bdpm")]
+            [
+                _passage(country="FR", source_id="ansm_bdpm"),
+                _passage(passage_id="p2", country="FR", source_id="ansm_bdpm"),
+            ]
         )
         assert check_sources_algeriennes(citations).verdict is Verdict.FLAG
 
     def test_une_source_algerienne_suffit_a_passer(self):
         citations = _make_citations(
-            [_passage(country="FR", source_id="ansm_bdpm"),
-             _passage(passage_id="p2", country="DZ", source_id="anpp_rcp")]
+            [
+                _passage(country="FR", source_id="ansm_bdpm"),
+                _passage(passage_id="p2", country="DZ", source_id="anpp_rcp"),
+            ]
         )
         assert check_sources_algeriennes(citations).verdict is Verdict.PASS
