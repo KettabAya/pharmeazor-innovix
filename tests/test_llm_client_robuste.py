@@ -156,3 +156,134 @@ class TestLeCacheNeGardePasLesEchecs:
             llm_client.ask_llm("une question", use_cache=False)
         assert "quota" in str(erreur.value).lower()
         assert not cache.exists()
+
+
+def _limite_de_debit(secondes=11.115, entete=None):
+    """Le vrai message de Groq, celui du 04/12/2026, recopie tel quel."""
+    message = (
+        "Error code: 429 - Rate limit reached for model openai/gpt-oss-120b in "
+        "organization org_01m73ppd7aeqs8fp09p1vv1g87 service tier on_demand on "
+        f"tokens per minute (TPM): Limit 8000, Used 5207, Requested 4275. "
+        f"Please try again in {secondes}s."
+    )
+    entetes = {"retry-after": str(entete)} if entete is not None else {}
+    return RateLimitError(
+        message,
+        response=httpx.Response(
+            429,
+            headers=entetes,
+            request=httpx.Request("POST", "https://api.groq.com/"),
+        ),
+        body=None,
+    )
+
+
+class TestLireLeDelai:
+    def test_depuis_le_message_de_groq(self):
+        assert llm_client.delai_a_attendre(_limite_de_debit(11.115)) == 11.115
+
+    def test_l_entete_passe_devant_le_message(self):
+        """``retry-after`` est la source officielle ; le message la double."""
+        assert llm_client.delai_a_attendre(_limite_de_debit(11.115, entete=3)) == 3.0
+
+    def test_sans_delai_annonce(self):
+        assert llm_client.delai_a_attendre(Exception("panne reseau")) is None
+
+
+class TestReessayerQuandLeDebitEstAtteint:
+    """8 000 tokens par minute, et une question en coute ~4 220.
+
+    Deux questions dans la meme minute depassent la limite. Ce n'est pas un
+    quota epuise, c'est un debit : Groq dit lui-meme quand reessayer.
+    """
+
+    def test_le_deuxieme_essai_passe(self, cache_isole, monkeypatch):
+        cache, compteur = cache_isole
+        essais = []
+        dormi = []
+
+        def create(**kwargs):
+            essais.append(1)
+            if len(essais) == 1:
+                raise _limite_de_debit(11.115)
+            return _client_qui_rend("PARACETAMOL").chat.completions.create()
+
+        monkeypatch.setattr(
+            llm_client,
+            "_get_client",
+            lambda: SimpleNamespace(
+                chat=SimpleNamespace(completions=SimpleNamespace(create=create))
+            ),
+        )
+        monkeypatch.setattr(llm_client, "_dormir", dormi.append)
+
+        assert llm_client.ask_llm("une question", use_cache=False) == "PARACETAMOL"
+        assert len(essais) == 2
+        assert dormi == [11.115 + llm_client.MARGE], "on attend le delai annonce, pas moins"
+        assert json.loads(compteur.read_text())["count"] == 8
+
+    def test_on_abandonne_apres_le_nombre_d_essais_prevu(self, cache_isole, monkeypatch):
+        cache, compteur = cache_isole
+        essais = []
+        dormi = []
+
+        def create(**kwargs):
+            essais.append(1)
+            raise _limite_de_debit(2.0)
+
+        monkeypatch.setattr(
+            llm_client,
+            "_get_client",
+            lambda: SimpleNamespace(
+                chat=SimpleNamespace(completions=SimpleNamespace(create=create))
+            ),
+        )
+        monkeypatch.setattr(llm_client, "_dormir", dormi.append)
+
+        with pytest.raises(QuotaEpuisee) as erreur:
+            llm_client.ask_llm("une question", use_cache=False)
+
+        assert len(essais) == llm_client.MAX_REESSAIS
+        assert len(dormi) == llm_client.MAX_REESSAIS - 1, "on ne dort pas apres le dernier essai"
+        assert "8000" in str(erreur.value), "la reponse de Groq doit rester lisible"
+        assert not cache.exists()
+        assert json.loads(compteur.read_text())["count"] == 7
+
+    def test_un_delai_trop_long_n_est_pas_un_debit(self, cache_isole, monkeypatch):
+        """Une heure d'attente, c'est le quota du jour : on ne dort pas dessus."""
+        dormi = []
+
+        def create(**kwargs):
+            raise _limite_de_debit(3600.0)
+
+        monkeypatch.setattr(
+            llm_client,
+            "_get_client",
+            lambda: SimpleNamespace(
+                chat=SimpleNamespace(completions=SimpleNamespace(create=create))
+            ),
+        )
+        monkeypatch.setattr(llm_client, "_dormir", dormi.append)
+
+        with pytest.raises(QuotaEpuisee):
+            llm_client.ask_llm("une question", use_cache=False)
+        assert dormi == [], "aucune attente d'une heure"
+
+    def test_une_panne_qui_n_est_pas_un_debit_ne_se_rejoue_pas(self, cache_isole, monkeypatch):
+        essais = []
+
+        def create(**kwargs):
+            essais.append(1)
+            raise ValueError("cable debranche")
+
+        monkeypatch.setattr(
+            llm_client,
+            "_get_client",
+            lambda: SimpleNamespace(
+                chat=SimpleNamespace(completions=SimpleNamespace(create=create))
+            ),
+        )
+
+        with pytest.raises(RuntimeError, match="LLM API call failed"):
+            llm_client.ask_llm("une question", use_cache=False)
+        assert len(essais) == 1, "rejouer une vraie panne ne ferait que perdre du temps"

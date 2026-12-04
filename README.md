@@ -88,6 +88,16 @@ cp .env.example .env    # puis remplir GROQ_API_KEY
 
 `.env` est ignoré par git. Une clé ne part **jamais** dans le dépôt ni dans le rapport.
 
+> **Le palier gratuit limite le DÉBIT, pas seulement le total.** Mesure du
+> 04/12/2026 : Groq plafonne `openai/gpt-oss-120b` à **8 000 tokens par
+> minute**, et une question sur les contre-indications du DOLIPRANE en envoie
+> **~4 220** (dont ~3 000 pour le contexte du graphe). **Deux questions dans la
+> même minute dépassent donc la limite**, et Groq répond `429 ... Please try
+> again in 11.115s`. Ce n'est pas une panne : `ask_llm` attend maintenant le
+> délai annoncé et réessaie, jusqu'à 5 fois. Une boucle d'évaluation reste
+> lente — comptez environ une question par minute — mais elle ne s'arrête
+> plus.
+
 Lancer les tests, puis l'interface :
 
 ```bash
