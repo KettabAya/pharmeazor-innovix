@@ -25,3 +25,49 @@ unanswerable:
   - {id: 17, question: "Is DOLIPRANE 2.4% currently available in pharmacies near me?",                            reason: availability}
   - {id: 18, question: "Which antibiotic should a particular patient take instead of amoxicillin?",                reason: individualized}
   - {id: 19, question: "Which antihypertensive is best for a specific patient?",                                   reason: individualized}
+# Five graph-based multi-step questions. Existing 19 retrieval questions are unchanged.
+multi_step:
+  - id: 20
+    drug_id: "DZ-0001"
+    molecule: "ACEPRAL"
+    question: "Which active substance is contained in ACEPRAL, and to which ATC class does it belong?"
+    expected_answer: "ACEPRAL contains ACIDE ACETYLSALICYLIQUE, associated with ATC class A01AD05."
+    expected_trace:
+      - {from: "Medicament:DZ-0001", relation: "CONTIENT", to: "Substance:ACIDE ACETYLSALICYLIQUE"}
+      - {from: "Substance:ACIDE ACETYLSALICYLIQUE", relation: "APPARTIENT_A", to: "ClasseATC:A01AD05"}
+
+  - id: 21
+    drug_id: "DZ-0008"
+    molecule: "DOLI-BIEN"
+    question: "Which active substance is contained in DOLI-BIEN, and to which ATC class does it belong?"
+    expected_answer: "DOLI-BIEN contains PARACETAMOL, associated with ATC class N02BE01."
+    expected_trace:
+      - {from: "Medicament:DZ-0008", relation: "CONTIENT", to: "Substance:PARACETAMOL"}
+      - {from: "Substance:PARACETAMOL", relation: "APPARTIENT_A", to: "ClasseATC:N02BE01"}
+
+  - id: 22
+    drug_id: "DZ-0009"
+    molecule: "DOLYC"
+    question: "Which active substance is contained in DOLYC, and to which ATC class does it belong?"
+    expected_answer: "DOLYC contains PARACETAMOL, associated with ATC class N02BE01."
+    expected_trace:
+      - {from: "Medicament:DZ-0009", relation: "CONTIENT", to: "Substance:PARACETAMOL"}
+      - {from: "Substance:PARACETAMOL", relation: "APPARTIENT_A", to: "ClasseATC:N02BE01"}
+
+  - id: 23
+    drug_id: "DZ-0010"
+    molecule: "EFFERALGAN"
+    question: "Which active substance is contained in EFFERALGAN, and to which ATC class does it belong?"
+    expected_answer: "EFFERALGAN contains PARACETAMOL, associated with ATC class N02BE01."
+    expected_trace:
+      - {from: "Medicament:DZ-0010", relation: "CONTIENT", to: "Substance:PARACETAMOL"}
+      - {from: "Substance:PARACETAMOL", relation: "APPARTIENT_A", to: "ClasseATC:N02BE01"}
+
+  - id: 24
+    drug_id: "DZ-0011"
+    molecule: "EXPANDOL"
+    question: "Which active substance is contained in EXPANDOL, and to which ATC class does it belong?"
+    expected_answer: "EXPANDOL contains PARACETAMOL, associated with ATC class N02BE01."
+    expected_trace:
+      - {from: "Medicament:DZ-0011", relation: "CONTIENT", to: "Substance:PARACETAMOL"}
+      - {from: "Substance:PARACETAMOL", relation: "APPARTIENT_A", to: "ClasseATC:N02BE01"}

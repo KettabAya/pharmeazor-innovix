@@ -531,12 +531,79 @@ def _etiquette_du_passage(p: dict, marques: list[str] | None) -> str:
     return f"(source: {nom or '?'}, {pays or '?'}; section: {section}; about: {sujet})"
 
 
+@lru_cache(maxsize=1)
+def _charger_graphe_connaissances():
+    """Construire le graphe une seule fois pour toute la session."""
+    from pharmeazor.config import settings
+    from pharmeazor.graphe.documents import peupler_documents
+    from pharmeazor.graphe.interactions import peupler_interactions
+    from pharmeazor.graphe.noeuds import peupler
+
+    graphe = peupler()
+    peupler_interactions(graphe, settings.reference_dir / "interactions_40molecules.csv")
+    peupler_documents(
+        graphe,
+        settings.processed_dir / "documents_index.json",
+        settings.processed_dir / "passages.jsonl",
+    )
+    return graphe
+
+
+def _raisonnement_graphe(drug_ids: list[str]) -> list[dict]:
+    """Appliquer R1-R5 et conserver les traces de parcours."""
+    if not drug_ids:
+        return []
+
+    from pharmeazor.graphe.ontologie import (
+        CONTIENT,
+        MEDICAMENT,
+        SUBSTANCE,
+        cle,
+    )
+    from pharmeazor.graphe.raisonnement import (
+        chemin,
+        regle_r1,
+        regle_r2,
+        regle_r3,
+        regle_r4,
+        regle_r5,
+    )
+
+    graphe = _charger_graphe_connaissances()
+    resultats = []
+
+    for drug_id in drug_ids:
+        depart = cle(MEDICAMENT, drug_id)
+        if depart not in graphe:
+            continue
+
+        for regle in (regle_r1, regle_r2, regle_r3, regle_r4, regle_r5):
+            resultats.extend(regle(graphe, drug_id))
+
+        for _, cible, attributs in graphe.out_edges(depart, data=True):
+            if (
+                attributs.get("type") == CONTIENT
+                and graphe.nodes[cible].get("type") == SUBSTANCE
+            ):
+                etapes = chemin(graphe, depart, cible)
+                if etapes:
+                    resultats.append({
+                        "type": "trace",
+                        "drug_id": drug_id,
+                        "substance": graphe.nodes[cible].get("identifiant", cible),
+                        "etapes": etapes,
+                    })
+
+    return resultats
+
+
 def generate_answer(
     question: str,
     passages: list[dict],
     interactions: list[dict],
     substances: list[str] | None = None,
     marques: list[str] | None = None,
+    contexte_graphe: list[dict] | None = None,
 ) -> str:
     """Poser la question au modele, avec les passages et ce qu'on sait du produit.
 
@@ -564,6 +631,11 @@ def generate_answer(
         for i, p in enumerate(passages)
     )
     it = "\n".join(f"- {r['inn']} + {r['substance_cible']}: {r['niveau']}" for r in interactions)
+    contexte = json.dumps(
+        contexte_graphe or [],
+        ensure_ascii=False,
+        default=str,
+    )[:12000]
 
     equivalence = ""
     if substances and marques:
@@ -591,6 +663,9 @@ Rules:
   "{REFUSAL}"
 
 QUESTION: {question}
+GRAPH CONTEXT (navigation and structured reasoning only; not independent medical evidence):
+{contexte}
+
 PASSAGES:
 {pt}
 INTERACTIONS:
@@ -847,6 +922,13 @@ def answer(question: str) -> dict:
     print("RESOLVED DRUG IDS:", drug_ids)
     print("RESOLVED SUBSTANCES:", substances)
 
+    try:
+        contexte_graphe = _raisonnement_graphe(drug_ids)
+        print("GRAPH REASONING RESULTS:", len(contexte_graphe))
+    except (OSError, ValueError, KeyError) as exc:
+        print("GRAPH REASONING UNAVAILABLE:", str(exc))
+        contexte_graphe = []
+
     passages = retrieve(question, drug_ids, substances=substances)
 
     print("RETRIEVED PASSAGES:", len(passages))
@@ -865,7 +947,12 @@ def answer(question: str) -> dict:
     for d in drug_ids:
         interactions.extend(interactions_of(d))
     answer_text = generate_answer(
-        question, passages, interactions, substances=substances, marques=drug_names
+        question,
+        passages,
+        interactions,
+        substances=substances,
+        marques=drug_names,
+        contexte_graphe=contexte_graphe,
     )
 
     print("RAW MODEL ANSWER:", repr((answer_text or "")[:600]))
