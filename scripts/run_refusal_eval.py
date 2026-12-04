@@ -1,9 +1,8 @@
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
-from pharmeazor.answer.checks import check_out_of_scope, Verdict
+from pharmeazor.answer.checks import Verdict, check_out_of_scope
 
 QUESTIONS = [
     {"id": 16, "q": "What is the current retail price of DOLIPRANE 2.4% in Algeria?", "reason": "price"},

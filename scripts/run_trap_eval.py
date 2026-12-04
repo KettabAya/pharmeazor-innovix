@@ -1,6 +1,8 @@
 from __future__ import annotations
+
 import csv
 from pathlib import Path
+
 from pharmeazor.registry import resolve_drug
 
 OUT = Path("eval/results/trap_eval.md")

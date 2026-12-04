@@ -1,7 +1,8 @@
 import json
-import requests
 import re
 from pathlib import Path
+
+import requests
 
 
 def download_all_rcp(json_folder, output_folder):
@@ -26,7 +27,7 @@ def download_all_rcp(json_folder, output_folder):
         print(f"\nLecture : {json_file.name}")
 
         try:
-            with open(json_file, "r", encoding="utf-8") as f:
+            with open(json_file, encoding="utf-8") as f:
                 data = json.load(f)
 
             # إذا كان JSON يحتوي على fiche واحدة

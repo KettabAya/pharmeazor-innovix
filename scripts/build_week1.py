@@ -34,10 +34,10 @@ from pharmeazor.config import MOLECULES_PROJET  # noqa: E402
 from pharmeazor.normalize.catalogue import Catalogue  # noqa: E402
 from pharmeazor.normalize.substance import (  # noqa: E402
     concerne_molecule,
-    toutes_substances_visees,
     corriger_fautes,
     normaliser_substance,
     parse_inn,
+    toutes_substances_visees,
 )
 from pharmeazor.reconcile.crosscheck import compare_all  # noqa: E402
 
