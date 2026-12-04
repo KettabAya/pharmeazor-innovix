@@ -298,6 +298,9 @@ def fichiers_de_sections(dossier: Path) -> list[Path]:
     """
     par_document: dict[str, Path] = {}
     for fichier in sorted(dossier.glob(f"*{_SEPARATEUR_DE_SECTIONS}*.json")):
+        if ".incomplete." in fichier.name:
+            continue
+
         document = nom_du_document(fichier)
         corrige = "corrected" in fichier.stem or "corrige" in fichier.stem
         if document not in par_document or corrige:
