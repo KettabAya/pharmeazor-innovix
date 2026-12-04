@@ -1,6 +1,8 @@
-# Evaluation set — 10 unseen questions
-# 4 answerable + 6 unanswerable
-# None of these questions appeared in the previous questions.
+# Jeu d'evaluation - questions inedites, aucune vue dans les jeux precedents.
+# 12 questions : 5 avec reponse attendue, 7 sans.
+# Les deux dernieres ont ete ajoutees le 04/12/2026 -- conseil personnel et
+# noms proches -- deux categories demandees par l'enonce et absentes des dix
+# premieres.
 
 questions:
   # -------------------------------

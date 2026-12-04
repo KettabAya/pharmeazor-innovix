@@ -3,7 +3,10 @@
 Part A - old 15 questions: re-run retrieval with a DETECTED filter only
          (drug name read from the question string, no `molecule` field, no
          expected-section keyword appended) to see what the 11/15 really is.
-Part B - 10 new questions through the full pipeline: one row per question.
+Part B - les questions inedites, une ligne par question. Leur nombre se compte
+         dans le fichier : il est passe de 10 a 12 quand les deux categories
+         manquantes ont ete ajoutees, et un titre ecrit en dur aurait continue
+         a annoncer 10.
 
 Needs the patched answer() that returns a "filter" entry (see the message).
 Put this file in eval/ and questions_new.yaml next to questions_subset.yaml.
@@ -153,7 +156,11 @@ def part_b() -> tuple[str, list[dict]]:
             }
         )
 
-    md = "## Part B - 10 new questions through the full pipeline\n\n"
+    attendus = sum(1 for r in rows if r["expect"] == "answer")
+    md = (
+        f"## Part B - {len(rows)} questions inedites, chaine complete "
+        f"({attendus} avec reponse attendue, {len(rows) - attendus} sans)" + NL + NL
+    )
     md += (
         "| # | Type | Question | Drug detected from question? | Filter type | "
         "Correct answer given? | Refused when no info? | Auto-check |\n"

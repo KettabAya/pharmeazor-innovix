@@ -27,7 +27,7 @@
 | 14 | MIBRAL 5 mg | mibral | catalogue | interactions | ✔ | ✔ |
 | 15 | MIBRAL 5 mg | MIBRAL | llm | effets_indesirables | ✔ | ✔ |
 
-## Part B - 10 new questions through the full pipeline
+## Part B - 12 questions inedites, chaine complete (5 avec reponse attendue, 7 sans)
 
 | # | Type | Question | Drug detected from question? | Filter type | Correct answer given? | Refused when no info? | Auto-check |
 |---|---|---|---|---|---|---|---|
