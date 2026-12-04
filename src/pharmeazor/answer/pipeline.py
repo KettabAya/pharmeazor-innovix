@@ -57,12 +57,61 @@ def load_passages_by_id(passages_file: Path = PASSAGES_ALL) -> dict[str, dict]:
     return by_id
 
 
+#: Ce que rend :func:`extract_question` quand la reponse du modele est illisible.
+#: Ni un drapeau d'erreur ni une exception : la liste vide fait repartir
+#: `answer()` sur `noms_dans(question)`, c'est-a-dire sur le CATALOGUE. Le repli
+#: est donc deterministe et sourcé, alors que le modele, lui, devine.
+EXTRACTION_VIDE = {"drugs": [], "question_type": "other"}
+
+
+def _json_du_modele(texte: str) -> dict | None:
+    """Le premier objet JSON de la reponse, ou None si on n'en lit aucun.
+
+    Mesure du 04/12/2026 : `extract_question` faisait `json.loads(ask_llm(...))`
+    tout nu. Trois reponses pourtant correctes du modele le faisaient mourir --
+    un bloc entoure de ``` ```json ```, une phrase avant l'accolade, une
+    reponse vide quand la generation etait coupee -- et l'erreur affichee
+    (`JSONDecodeError: Expecting value: line 1 column 1 (char 0)`) ne nommait
+    ni le modele, ni les tokens, ni la question.
+    """
+    texte = (texte or "").strip()
+    if not texte:
+        return None
+
+    # Un bloc de code : on garde ce qu'il y a dedans.
+    if texte.startswith("```"):
+        gardees = [x for x in texte.splitlines() if not x.strip().startswith("```")]
+        texte = chr(10).join(gardees).strip()
+
+    debut = texte.find("{")
+    fin = texte.rfind("}")
+    if debut == -1 or fin <= debut:
+        return None
+
+    try:
+        lu = json.loads(texte[debut : fin + 1])
+    except json.JSONDecodeError:
+        return None
+
+    return lu if isinstance(lu, dict) else None
+
+
 def extract_question(question: str) -> dict:
     prompt = f"""Extract from this pharmacist question:
 Question: {question}
 Return JSON only: {{"drugs": [...], "question_type": "..."}}
 If no drug, use empty list. If personal recommendation, use "other"."""
-    return json.loads(ask_llm(prompt))
+    lu = _json_du_modele(ask_llm(prompt))
+    if lu is None:
+        print(
+            "[pipeline] le modele n'a pas rendu de JSON lisible : on lit les noms "
+            "dans le catalogue a la place."
+        )
+        # Copie profonde : `dict(...)` partagerait la liste `drugs`, et un
+        # appelant qui y ajoute un nom modifierait la constante pour tout le
+        # processus. Le test `test_le_repli_est_une_copie` l'a montre.
+        return {"drugs": [], "question_type": EXTRACTION_VIDE["question_type"]}
+    return lu
 
 
 def _ids_de(nom: str) -> list[str]:
