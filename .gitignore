@@ -48,6 +48,7 @@ data/interim/
 data/processed/embedding_ids.json
 data/processed/embeddings.npy
 data/processed/passages_all.jsonl
+data/processed/passages_all.jsonl.*
 dist/
 env/
 htmlcov/

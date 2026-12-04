@@ -10,12 +10,16 @@ Le paquet est decoupe pour que cinq personnes y travaillent le meme jour sans
 se marcher dessus :
 
     ontologie.py     les types et la regle de provenance   (le contrat commun)
-    noeuds.py        produits, substances, labos, classes
-    interactions.py  interactions et retraits
-    documents.py     le pont vers les RCP et leurs passages
-    regles.py        les regles explicites R1 a R5
-    parcourir.py     les chemins multi-etapes
+    noeuds.py        produits, substances, labos, classes   (Kettab Aya)
+    interactions.py  interactions et retraits               (Aya Belmir)
+    documents.py     le pont vers les RCP et leurs passages (Aya Belmir)
+    raisonnement.py  les regles R1 a R5 et les chemins      (Dounia Beddiaf)
+    requetes.py      les requetes d'exemple sur le graphe   (Alaa N. Adjimi)
 
 Seul ``ontologie.py`` est partage : les autres modules l'appellent et n'ecrivent
 jamais dans les fichiers les uns des autres.
+
+Le decoupage prevoyait ``regles.py`` et ``parcourir.py`` separement ; les regles
+et les chemins ont finalement ete ecrits ensemble dans ``raisonnement.py``,
+parce qu'une regle a besoin du chemin qui la justifie.
 """

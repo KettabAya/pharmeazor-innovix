@@ -57,11 +57,22 @@ def _type_arete(donnees: dict[str, Any]) -> str | None:
 
 
 def _index_medicaments(g: networkx.MultiDiGraph) -> dict[str, list[str]]:
-    """registration_no -> identifiants des nœuds Médicament."""
+    """numero d'enregistrement -> identifiants des nœuds Médicament.
+
+    Mesure du 04/12/2026 : la cle lue etait ``registration_no``, le nom de la
+    colonne du CSV, alors que ``noeuds.peupler_produits`` ecrit
+    ``no_enregistrement`` sur le nœud. L'index rendait donc 0 entree sur les 863
+    medicaments, et ``peupler_retraits`` ne pouvait rien poser, quelles que
+    soient les donnees. Les deux noms sont acceptes : un graphe bati autrement
+    ne doit pas tomber en silence.
+    """
     index: dict[str, list[str]] = {}
     for noeud, donnees in g.nodes(data=True):
-        if donnees.get("type") == MEDICAMENT and donnees.get("registration_no"):
-            index.setdefault(donnees["registration_no"], []).append(noeud)
+        if donnees.get("type") != MEDICAMENT:
+            continue
+        numero = donnees.get("no_enregistrement") or donnees.get("registration_no")
+        if numero:
+            index.setdefault(str(numero).strip(), []).append(noeud)
     return index
 
 def _lire_csv(chemin: Path) -> list[dict[str, str]]:
@@ -182,10 +193,18 @@ def peupler_retraits(g: networkx.MultiDiGraph, chemin_csv: Path | str) -> dict[s
     for noeud, lignes in lignes_par_noeud.items():
         datees = [x for x in lignes if x["withdrawal_date"].strip()]
         retenue = max(datees, key=lambda x: x["withdrawal_date"]) if datees else lignes[0]
+        # Les noms du CSV (``withdrawal_*``) en plus des noms francais : la
+        # regle R2 de raisonnement.py lit les premiers, et elle rendait
+        # date et motif a None meme quand la ligne les portait.
         g.nodes[noeud].update(
             retire=True,
             retrait_date=retenue["withdrawal_date"].strip() or None,
             retrait_motif=retenue["withdrawal_reason"].strip() or None,
+            withdrawal_date=retenue["withdrawal_date"].strip() or None,
+            withdrawal_reason=retenue["withdrawal_reason"].strip() or None,
+            source_retrait="nomenclature",
+            autorite_retrait=Authority.NOMENCLATURE,
+            pays_retrait="DZ",
             retraits=[
                 {
                     "date": x["withdrawal_date"].strip() or None,

@@ -351,9 +351,19 @@ def passages_equivalents(
             )
         corps.append("Source : nomenclature nationale.")
 
+        # `tete`, et non `ligne`. Mesure du 04/12/2026 : `ligne` est la variable
+        # de la boucle de regroupement d'au-dessus, qui a fini sa course ; elle
+        # portait donc la DERNIERE ligne du fichier pour les 149 groupes. Les
+        # 149 passages d'equivalents annoncaient tous
+        # VALSARTAN/AMLODIPINE/HYDROCHLOROTHIAZIDE, y compris celui dont le
+        # texte parle de CELECOXIB (ARBREX, CELEBREX, CELECOBREX), et aucune
+        # question sur une autre substance ne pouvait les atteindre.
+        #
+        # Les 149 groupes sont homogenes en `inn` (mesure du meme jour), donc la
+        # tete du groupe decrit bien tout le groupe.
         yield Passage(
             passage_id=f"nom-equiv-{group_id}",
-            dci_bases=_bases(ligne.get("inn"), ligne.get("inn_produit")),
+            dci_bases=_bases(tete.get("inn"), tete.get("inn_produit")),
             doc_id="nomenclature-equivalents",
             text=_phrase(corps),
             provenance=_provenance_nomenclature("2026-08"),

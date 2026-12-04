@@ -141,3 +141,56 @@ def test_substances_hors_catalogue_est_une_vraie_difference(tmp_path):
 def test_difference_reelle_avec_le_catalogue():
     manquantes = substances_hors_catalogue(INTER, REF / "drugs_40molecules.csv")
     print("Substances citées hors catalogue:", len(manquantes))
+
+def test_le_retrait_se_pose_sur_un_noeud_bati_par_noeuds_py(tmp_path):
+    """L'index doit lire la cle que ``noeuds.peupler_produits`` ecrit.
+
+    Mesure du 04/12/2026 : il lisait ``registration_no``, le nom de la colonne
+    du CSV, alors que le nœud porte ``no_enregistrement``. L'index rendait 0
+    entree sur 863 medicaments, donc les 1 007 lignes de retraits tombaient
+    toutes dans ``sans_noeud`` -- quelles que soient les donnees.
+
+    Le test de l'ancienne version batissait ses nœuds avec ``registration_no``,
+    donc il passait sans rien prouver sur le graphe reel.
+    """
+    g = o.graphe_vide()
+    o.ajouter_noeud(g, o.MEDICAMENT, "DZ-0001", no_enregistrement="318/03 B 005/16/23")
+
+    csv = tmp_path / "retraits.csv"
+    csv.write_text(
+        "registration_no,inn,brand_name,form,strength_raw,packaging_raw,lab_name,"
+        "date_initial,date_final,withdrawal_date,withdrawal_reason,source_version,"
+        "source_sheet\n"
+        "318/03 B 005/16/23,PARACETAMOL,DOLIPRANE,COMPRIME,500MG,B/16,LABO,"
+        "2016-05-12,2024-06-30,2024-06-30,Suspension,2026-08,retraits\n",
+        encoding="utf-8",
+    )
+
+    rapport = peupler_retraits(g, csv)
+    assert rapport["lignes_posees"] == 1
+    assert rapport["sans_noeud"] == []
+
+    noeud = g.nodes[o.cle(o.MEDICAMENT, "DZ-0001")]
+    assert noeud["retire"] is True
+    # Les noms que lit la regle R2, et la provenance qu'elle exige.
+    assert noeud["withdrawal_date"] == "2024-06-30"
+    assert noeud["withdrawal_reason"] == "Suspension"
+    assert noeud["source_retrait"] == "nomenclature"
+    assert noeud["autorite_retrait"] == Authority.NOMENCLATURE
+    assert noeud["pays_retrait"] == "DZ"
+
+
+def test_aucun_des_863_produits_n_est_retire_sur_cet_extrait():
+    """0 sur 1 007 est la bonne reponse, et il faut qu'elle reste mesuree.
+
+    Mesure du 04/12/2026 : les deux fichiers partagent 80 marques mais aucun
+    numero d'enregistrement. Un retrait porte sur un enregistrement precis, et
+    l'extrait actif porte le numero renouvele -- DOLIPRANE est retire sous
+    392/03 B 005/98/09 et actif sous 201/03 B 007/00/24. Marquer le produit
+    actuel comme retire serait faux, et dangereux pour un pharmacien.
+    """
+    from pharmeazor.graphe.noeuds import peupler
+
+    rapport = peupler_retraits(peupler(), RETRAITS)
+    assert rapport["lignes_lues"] == 1007
+    assert rapport["medicaments_retires"] == 0

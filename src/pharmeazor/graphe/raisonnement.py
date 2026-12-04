@@ -295,14 +295,26 @@ def regle_r2(
     if attributs.get("retire") is not True:
         return []
 
+    # La preuve d'un retrait est la nomenclature, pas un RCP.
+    #
+    # Mesure du 04/12/2026 : exiger une citation de rubrique << retrait >>
+    # bloquait la regle meme sur un medicament explicitement retire, car les
+    # aretes DECRIT_PAR ne portent que les cinq rubriques cliniques. C'est le
+    # fichier des retraits de la nomenclature qui atteste un retrait, et
+    # `peupler_retraits` en inscrit la provenance sur le nœud. Un document de
+    # rubrique << retrait >> reste accepte en complement s'il en apparait un.
+    source = attributs.get("source_retrait")
+    autorite = attributs.get("autorite_retrait")
+    pays = attributs.get("pays_retrait")
+
+    if not source or autorite is None or not pays:
+        return []
+
     preuves = _citation_disponible(
         graphe,
         drug_id,
         "retrait",
     )
-
-    if not preuves:
-        return []
 
     return [{
         "regle": "R2",
@@ -312,9 +324,9 @@ def regle_r2(
         ),
         "date_retrait": attributs.get("withdrawal_date"),
         "motif_retrait": attributs.get("withdrawal_reason"),
-        "source": attributs.get("source_retrait"),
-        "autorite": attributs.get("autorite_retrait"),
-        "pays": attributs.get("pays_retrait"),
+        "source": source,
+        "autorite": autorite,
+        "pays": pays,
         "preuves": preuves,
     }]
 
@@ -324,8 +336,12 @@ def regle_r3(
     graphe: nx.MultiDiGraph,
     drug_id: str,
 ) -> list[dict]:
-    """R3 : equivalents actifs, de meme DCI, dosage et forme,
-    fabriques en Algerie, avec une preuve documentaire.
+    """R3 : equivalents de meme DCI, dosage et forme, fabriques en Algerie,
+    avec la provenance de l'equivalence.
+
+    L'activite de l'equivalent est rapportee comme non verifiable : la
+    nomenclature ne porte pas ce champ (voir plus bas). Les quatre autres
+    conditions, elles, sont verifiees.
     """
     noeud = cle(MEDICAMENT, drug_id)
 
@@ -341,14 +357,23 @@ def regle_r3(
     if not dci or not dosage or not forme:
         return []
 
+    # La preuve d'une equivalence n'est pas un RCP, c'est la nomenclature.
+    #
+    # Mesure du 04/12/2026 : exiger une citation de rubrique << equivalents >>
+    # arretait la regle pour les 863 medicaments, car les aretes DECRIT_PAR ne
+    # portent que les cinq rubriques cliniques (indications 61, posologie 63,
+    # interactions 63, contre_indications 62, effets_indesirables 64) -- aucun
+    # document ne decrit une equivalence, et aucun n'en decrira : l'equivalence
+    # vient du fichier des equivalents de la nomenclature.
+    #
+    # La provenance exigible est donc celle que porte l'arete MEMBRE_DE, et elle
+    # est verifiee membre par membre plus bas. Un document de rubrique
+    # << equivalents >> reste accepte en complement s'il en apparait un jour.
     preuves = _citation_disponible(
         graphe,
         drug_id,
         "equivalents",
     )
-
-    if not preuves:
-        return []
 
     resultat = []
     deja_vu = set()
@@ -375,15 +400,33 @@ def regle_r3(
 
             attrs = graphe.nodes[membre]
 
-            # Activite : uniquement une information explicite.
-            statut = _normaliser_texte(attrs.get("status"))
-            actif = (
-                attrs.get("actif") is True
-                or statut in {"ACTIF", "ACTIVE", "PUBLISHED"}
-            )
+            # Provenance de l'equivalence, exigee avant de la rapporter.
+            source = lien_membre.get("source") or lien.get("source")
+            autorite = lien_membre.get("autorite", lien.get("autorite"))
+            pays_provenance = lien_membre.get("pays") or lien.get("pays")
 
-            if not actif:
+            if not source or autorite is None or not pays_provenance:
                 continue
+
+            # Activite : la nomenclature ne la porte pas.
+            #
+            # Mesure du 04/12/2026 sur les 863 lignes de l'extrait 2026-08 :
+            # `status` ne vaut que F (794) ou I (69) -- fabrique ou importe, pas
+            # actif ou retire ; `type_code` ne vaut que GE (785) ou RE (76) --
+            # generique ou referent ; et `date_final` est passee pour 858 lignes
+            # sur 863, donc inutilisable comme preuve d'activite sans affirmer
+            # que la quasi-totalite du marche algerien est retiree.
+            #
+            # L'intention d'origine etait de ne rapporter que des equivalents
+            # actifs. Faute du champ, on rapporte l'equivalent et on DIT que
+            # l'activite n'est pas verifiable, au lieu de se taire : l'ancienne
+            # version lisait `attrs.get("status")` et `attrs.get("actif")`, deux
+            # cles que le noeud ne porte pas, et la regle ne pouvait jamais
+            # rendre quoi que ce soit.
+            activite = (
+                "non renseignee dans la nomenclature (extrait "
+                f"{attrs.get('version_source') or '?'})"
+            )
 
             # Meme DCI, dosage et forme.
             dci_autre = set(
@@ -433,15 +476,10 @@ def regle_r3(
                 "dci": sorted(dci_commune),
                 "dosage": dosage_autre,
                 "forme": forme_autre,
-                "source": lien_membre.get(
-                    "source",
-                    lien.get("source"),
-                ),
-                "autorite": lien_membre.get(
-                    "autorite",
-                    lien.get("autorite"),
-                ),
-                "pays": "DZ",
+                "activite": activite,
+                "source": source,
+                "autorite": autorite,
+                "pays": pays_provenance,
                 "pays_fabrication": sorted(pays_fabrication),
                 "preuves": preuves,
             })
@@ -497,7 +535,14 @@ def regle_r4(
             "source": arete.get("source"),
             "autorite": arete.get("autorite"),
             "pays": arete.get("pays"),
-            "passages": arete.get("passages", []),
+            # Les identifiants seulement, jamais le texte des passages :
+            # recopie ici, il portait le contexte du graphe a 80 334
+            # caracteres pour un seul medicament, alors que le modele lit
+            # deja ces memes passages dans la section PASSAGES du prompt.
+            "passages": [
+                (q.get("passage_id") if isinstance(q, dict) else q)
+                for q in (arete.get("passages") or [])
+            ],
             "preuves": preuves,
         })
 

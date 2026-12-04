@@ -12,6 +12,7 @@ from pharmeazor.graphe.ontologie import (
     ajouter_arete,
     ajouter_noeud,
 )
+from pharmeazor.schemas import Authority
 
 
 def creer_graphe_interaction(niveau=4):
@@ -120,3 +121,56 @@ def test_chemin_retourne_vide_si_aucun_chemin():
     b = ajouter_noeud(g, SUBSTANCE, "LOSARTAN")
 
     assert raisonnement.chemin(g, a, b) == []
+
+
+# --- R2 : le retrait, et les trois raisons pour lesquelles elle ne sortait rien ---
+
+
+def _graphe_retire(**ecarts):
+    """Un medicament explicitement retire, avec la provenance du retrait."""
+    g = nx.MultiDiGraph()
+    noeud = ajouter_noeud(g, MEDICAMENT, "D1")
+    attributs = {
+        "retire": True,
+        "withdrawal_date": "2024-06-30",
+        "withdrawal_reason": "Suspension d'enregistrement",
+        "source_retrait": "nomenclature",
+        "autorite_retrait": Authority.NOMENCLATURE,
+        "pays_retrait": "DZ",
+    }
+    attributs.update(ecarts)
+    g.nodes[noeud].update(attributs)
+    return g
+
+
+def test_r2_avertit_quand_le_medicament_est_retire():
+    """Aucun document ne porte la rubrique << retrait >>.
+
+    Mesure du 04/12/2026 : les aretes DECRIT_PAR du graphe reel ne portent que
+    les cinq rubriques cliniques. R2 exigeait une citation de rubrique
+    << retrait >> et ne pouvait donc jamais avertir, meme sur un produit
+    explicitement retire. C'est la nomenclature qui atteste un retrait.
+    """
+    (avertissement,) = raisonnement.regle_r2(_graphe_retire(), "D1")
+
+    assert avertissement["regle"] == "R2"
+    assert avertissement["date_retrait"] == "2024-06-30"
+    assert avertissement["motif_retrait"] == "Suspension d'enregistrement"
+    assert avertissement["source"] == "nomenclature"
+    assert avertissement["pays"] == "DZ"
+
+
+def test_r2_se_tait_sans_provenance_du_retrait():
+    """Pas de source, pas d'avertissement : la regle du projet."""
+    assert raisonnement.regle_r2(_graphe_retire(source_retrait=None), "D1") == []
+    assert raisonnement.regle_r2(_graphe_retire(pays_retrait=""), "D1") == []
+
+
+def test_r2_ne_deduit_jamais_un_retrait_du_code_statut():
+    """``code_statut`` vaut F ou I -- fabrique ou importe, pas retire."""
+    g = nx.MultiDiGraph()
+    noeud = ajouter_noeud(g, MEDICAMENT, "D1")
+    g.nodes[noeud].update(code_statut="I", source_retrait="nomenclature",
+                          autorite_retrait=Authority.NOMENCLATURE, pays_retrait="DZ")
+
+    assert raisonnement.regle_r2(g, "D1") == []

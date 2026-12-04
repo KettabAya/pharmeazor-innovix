@@ -42,6 +42,8 @@ INPUT_FILES = [
 ]
 
 # Un champ, plusieurs noms selon le fichier d'origine. Le premier trouvé l'emporte.
+from pharmeazor.normalize.intitule import bases_du_passage  # noqa: E402
+
 ALIASES = {
     "section": ("section", "section_type"),
     "source_id": ("source_id", "source_name"),
@@ -128,6 +130,26 @@ def _remplacer(retenu: dict, venu: dict) -> bool:
     return True
 
 
+#: Les sources dont le passage commence par l'intitule du document. Les autres
+#: (nomenclature, equivalents, thesaurus) portent deja leurs substances.
+_SOURCES_A_INTITULE = ("bdm-", "ansm-", "anpp-")
+
+
+def _intitule_du_passage(p: dict) -> str:
+    """L'intitule du document, quand le passage commence par lui.
+
+    ``build_index.py`` prefixe chaque passage de
+    ``<intitule> — <rubrique>. <contenu>``. On ne lit donc que ce qui precede le
+    tiret cadratin, et seulement pour les sources qui ecrivent cet en-tete.
+    """
+    doc = str(p.get("doc_id") or p.get("document") or "")
+    if not doc.startswith(_SOURCES_A_INTITULE):
+        return ""
+
+    tete = (p.get("text") or "").split("—", 1)
+    return tete[0].strip() if len(tete) > 1 else ""
+
+
 def normaliser(p: dict) -> dict:
     """Donner au passage le vocabulaire commun, sans rien perdre de l'ancien.
 
@@ -147,6 +169,23 @@ def normaliser(p: dict) -> dict:
 
     # Les substances, pour que la recherche retrouve un passage sans
     # identifiant de produit.
+    #
+    # Pour les RCP et notices francais, elles sont lues dans l'INTITULE du
+    # document -- la premiere ligne du passage -- et non dans << dci >>, qui
+    # vient du nom du dossier de collecte. Mesure du 04/12/2026 : 317 des 974
+    # intitules du corpus francais annoncent une association, et tous portaient
+    # une seule substance ; un passage de DOLIRHUMEPRO (paracetamol +
+    # pseudoephedrine + doxylamine) etait donc rendu a une question sur le
+    # paracetamol seul. Voir pharmeazor.normalize.intitule.
+    #
+    # On ne retranche jamais : si l'intitule n'apprend rien, l'ancienne valeur
+    # reste.
+    intitule = _intitule_du_passage(sortie)
+    if intitule:
+        lues = bases_du_passage(intitule, sortie.get("dci"))
+        if lues:
+            sortie["dci_bases"] = lues
+
     if not sortie.get("dci_bases") and sortie.get("dci"):
         sortie["dci_bases"] = list(_bases(sortie["dci"]))
 
