@@ -69,6 +69,15 @@ class TestFichiersDeSections:
         trouves = fichiers_de_sections(tmp_path)
         assert len(trouves) == 1
         assert "corrected" in trouves[0].name
+        
+    def test_un_fichier_incomplet_est_ignore(self, tmp_path):
+        self._ecrire(tmp_path, "doc_rcp_sections.incomplete.json")
+        self._ecrire(tmp_path, "doc_rcp_sections.json", "version valide")
+
+        trouves = fichiers_de_sections(tmp_path)
+
+        assert len(trouves) == 1
+        assert trouves[0].name == "doc_rcp_sections.json"    
 
     def test_un_document_n_est_lu_qu_une_fois(self, tmp_path):
         self._ecrire(tmp_path, "doc_rcp_sections.json")
