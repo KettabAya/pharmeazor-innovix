@@ -11,10 +11,12 @@ Put this file in eval/ and questions_new.yaml next to questions_subset.yaml.
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 import yaml
 
+from pharmeazor.answer import pipeline
 from pharmeazor.answer.pipeline import (
     answer,
     extract_question,
@@ -24,10 +26,24 @@ from pharmeazor.answer.pipeline import (
 )
 from pharmeazor.registry import noms_dans
 
+# La console Windows de l equipe est en cp1252. Le pipeline affiche les
+# reponses du modele au passage, et une seule d entre elles suffisait a tout
+# arreter : << contre‑indiquent >> porte un trait d union insecable que
+# cp1252 ne sait pas ecrire, et le script mourait sur UnicodeEncodeError
+# APRES avoir consomme les appels au modele, sans ecrire le rapport.
+# L evaluation ne doit pas dependre de l encodage d un terminal.
+for flux in (sys.stdout, sys.stderr):
+    if hasattr(flux, "reconfigure"):
+        flux.reconfigure(encoding="utf-8", errors="replace")
+
 OLD_Q = Path("eval/questions_subset.yaml")
 NEW_Q = Path("eval/questions_new.yaml")
 OUT_MD = Path("eval/results/new_questions_eval.md")
 OUT_JSON = Path("eval/results/new_questions_eval.json")
+
+#: Un retour a la ligne, nomme : les scripts de ce depot sont edites par
+#: programme, et les sequences d echappement y survivent mal.
+NL = chr(10)
 
 
 def detect(question: str) -> tuple[list[str], str]:
@@ -47,8 +63,8 @@ def cell(text: str, n: int = 140) -> str:
     return " ".join((text or "").split())[:n].replace("|", "/")
 
 
-def part_a() -> tuple[str, list[dict]]:
-    data = yaml.safe_load(OLD_Q.read_text(encoding="utf-8"))["answerable"]
+def _mesurer_part_a(data: list[dict]) -> tuple[list[dict], dict]:
+    """Un passage complet sur les 15 questions, dans l etat courant du routeur."""
     rows, hits = [], {"bm25": 0, "hybrid": 0}
     for q in data:
         names, src = detect(q["question"])
@@ -67,10 +83,43 @@ def part_a() -> tuple[str, list[dict]]:
             row[mode] = ok
             hits[mode] += ok
         rows.append(row)
+    return rows, hits
+
+
+def part_a() -> tuple[str, list[dict]]:
+    data = yaml.safe_load(OLD_Q.read_text(encoding="utf-8"))["answerable"]
+
+    rows, hits = _mesurer_part_a(data)
+
+    # Le meme calcul, mais sans laisser la question nommer sa rubrique.
+    #
+    # Mesure du 04/12/2026 : les 15 questions sont ecrites sur un gabarit
+    # qui NOMME la rubrique attendue -- << What are the contraindications
+    # of X? >>. `rubrique_par_les_mots` la lit telle quelle dans 15 cas sur
+    # 15, et la recherche filtre ensuite sur cette rubrique. Annoncer 15/15
+    # revient donc a mesurer le ROUTEUR, pas la recherche. Sans ce
+    # raccourci, la recherche seule trouve la bonne rubrique dans 3 cas sur
+    # 15 en BM25 et 2 sur 15 en hybride. Les deux chiffres ensemble sont
+    # honnetes ; l un sans l autre ne l est pas.
+    vraie_rubrique = pipeline.rubrique_demandee
+    pipeline.rubrique_demandee = lambda question: None
+    try:
+        _, sans = _mesurer_part_a(data)
+    finally:
+        pipeline.rubrique_demandee = vraie_rubrique
 
     n = len(rows)
-    md = "## Part A - old 15 questions, Detected filter only (top-3)\n\n"
-    md += f"BM25 + detected filter: **{hits['bm25']}/{n}** | hybrid + detected filter: **{hits['hybrid']}/{n}**\n\n"
+    md = "## Part A - old 15 questions, Detected filter only (top-3)" + NL + NL
+    md += (
+        "**Les 15 questions nomment elles-memes la rubrique attendue** "
+        "(<< What are the contraindications of X? >>), et le routeur la lit. "
+        "Le premier score mesure donc le ROUTEUR, pas la recherche ; "
+        "le second retire ce raccourci." + NL + NL
+    )
+    md += "| Rubrique lue dans la question | BM25 | Hybride |" + NL
+    md += "|---|---|---|" + NL
+    md += f"| oui (comportement reel) | **{hits['bm25']}/{n}** | **{hits['hybrid']}/{n}** |" + NL
+    md += f"| non (recherche seule) | **{sans['bm25']}/{n}** | **{sans['hybrid']}/{n}** |" + NL + NL
     md += "| # | Annotation (not used) | Detected from question | Source | Expected | BM25 | Hybrid |\n|---|---|---|---|---|---|---|\n"
     for r in rows:
         md += (

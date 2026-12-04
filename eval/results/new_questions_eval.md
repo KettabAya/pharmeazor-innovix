@@ -2,7 +2,12 @@
 
 ## Part A - old 15 questions, Detected filter only (top-3)
 
-BM25 + detected filter: **15/15** | hybrid + detected filter: **15/15**
+**Les 15 questions nomment elles-memes la rubrique attendue** (<< What are the contraindications of X? >>), et le routeur la lit. Le premier score mesure donc le ROUTEUR, pas la recherche ; le second retire ce raccourci.
+
+| Rubrique lue dans la question | BM25 | Hybride |
+|---|---|---|
+| oui (comportement reel) | **15/15** | **15/15** |
+| non (recherche seule) | **3/15** | **2/15** |
 
 | # | Annotation (not used) | Detected from question | Source | Expected | BM25 | Hybrid |
 |---|---|---|---|---|---|---|
