@@ -94,6 +94,17 @@ Lancer les tests, puis l'interface :
 pytest
 ```
 
+> **Les 690 tests passent avec ou sans `sentence-transformers`**, et c'est
+> volontaire. Mesure du 04/12/2026 : un test du classement affirmait qu'une
+> question sans mot-clé ne désignait aucune rubrique. Il passait sur une machine
+> sans `sentence-transformers` -- où la voie sémantique se replie en silence --
+> et échouait sur une machine équipée, où elle répond `produit`. Le même dépôt
+> rendait donc deux résultats selon la machine. Les tests qui touchent la voie
+> sémantique fournissent désormais leurs vecteurs eux-mêmes
+> (`tests/test_classement.py`). Si vous ajoutez un test qui appelle
+> `rubrique_demandee`, faites de même, ou votre test ne mesurera que votre
+> machine.
+
 ```bash
 uvicorn pharmeazor.api.main:app --reload --port 8000
 ```
