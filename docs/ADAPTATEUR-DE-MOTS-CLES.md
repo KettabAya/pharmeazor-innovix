@@ -87,20 +87,60 @@ pas `SEUIL_RUBRIQUE_PAR_LE_SENS` qui protège des questions de prix, c'est
 `HORS_PERIMETRE` dans `checks.py`, qui les refuse quelle que soit la rubrique.
 Le seuil ne sert qu'à s'abstenir quand rien ne ressort.
 
-## Ce qui n'est pas encore mesurable
+## L'état réel du jeu de questions
 
-`eval/questions.yaml` contient **13 questions, et ce sont des modèles** :
-`[medicament]`, `[nom commercial]`, `[X]` et `[Y]` ne sont pas remplacés, et
-les 13 `expected_answer` valent `TODO`. Le jeu de test déclaré du projet n'est
-donc pas encore un jeu de test.
+*Corrigé le 04/12/2026. Une version antérieure de cette page affirmait que le
+jeu de test « n'est pas encore un jeu de test ». C'était faux, et le comptage
+ci-dessous le montre.*
 
-Par conséquent, **aucun score de la forme « n/n » ne doit être présenté comme
-une évaluation** tant que ce fichier n'est pas rempli : un score mesuré sur des
-questions écrites par nous, contre un adaptateur écrit par nous, mesure notre
-accord avec nous-mêmes. Les mesures que ce dépôt publie
+**30 questions sont écrites**, ce qui est exactement la cible annoncée en tête
+de `eval/questions.yaml` (« Target: at least 30 questions »).
+
+| fichier | écrites | à finir |
+|---|---|---|
+| `eval/questions.yaml` | 6 (Q006, Q008, Q010–Q013) | 7 (Q001–Q005, Q007, Q009) |
+| `eval/questions_subset.yaml` | 24 (15 answerable, 4 unanswerable, 5 multi_step) | 0 |
+| **total** | **30** | 7 |
+
+Les 7 restantes sont des **modèles à trous** — `[medicament]`, `[X]`, `[Y]` —
+avec `expected_answer: TODO`. Elles couvrent les niveaux 1 à 3 et deux cas de
+comportement ; les finir ajouterait de la variété, mais leur absence n'empêche
+pas de mesurer.
+
+### Ce qui, lui, était vraiment cassé
+
+Les trois références de `questions.yaml` écrites le 15/11/2026 pointaient
+**toutes le mauvais passage** :
+
+| question | identifiant écrit | ce qu'il désignait au 04/12 |
+|---|---|---|
+| Q010 — PLANADIX CONFORT + | `nom-produit-DZ-0033` | PARACETAMOL CODEINE PHYSIOPHARM |
+| Q011 — équivalents de BIOPAMOX | `nom-equiv-EQ-0009` | CO SARTEG (valsartan) |
+| Q012 — DOLIRHUME | `interaction-0072` | ACIDE ACÉTYLSALICYLIQUE + NICORANDIL |
+
+Les identifiants du catalogue sont **positionnels** : ils suivent l'ordre des
+groupes dans les tables, pas le produit. Quand le corpus est passé de 417 à
+69 278 passages, chacun a glissé vers un autre produit — sans rien signaler,
+puisque l'identifiant existait toujours.
+
+Une évaluation lancée dans cet état aurait mesuré la justesse des citations
+contre le mauvais passage : un système citant le **bon** passage aurait été
+compté en erreur.
+
+Corrigé (`DZ-0040`, `EQ-0031`, `interaction-1331`), et chaque référence porte
+désormais des **ancres** — des bouts de texte que le passage doit contenir.
+`tests/test_jeu_de_questions.py` les vérifie à chaque exécution : une référence
+qui glisse fait maintenant échouer un test au lieu de fausser une mesure.
+
+### La réserve qui demeure
+
+Les questions sont écrites par nous, et l'adaptateur de mots-clés aussi. Un
+score mesuré sur ce jeu mesure donc en partie notre accord avec nous-mêmes,
+quelle que soit sa valeur. C'est pourquoi les mesures que ce dépôt publie
 (`eval/results/refusal_eval.md`, `trap_eval.md`, `tailles_passages.md`,
-`retrieval_eval.md`) portent sur des comportements vérifiables — un refus, un
-piège de reformulation, une longueur — et non sur un taux de bonnes réponses.
+`retrieval_eval.md`) portent sur des **comportements vérifiables** — un refus,
+un piège de reformulation, une longueur — plutôt que sur un seul taux de bonnes
+réponses. Un « n/n » présenté seul reste à éviter.
 
 ## Refaire les mesures
 
