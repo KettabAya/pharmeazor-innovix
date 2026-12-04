@@ -905,11 +905,25 @@ def _charger_graphe_connaissances():
     """Construire le graphe une seule fois pour toute la session."""
     from pharmeazor.config import settings
     from pharmeazor.graphe.documents import peupler_documents
-    from pharmeazor.graphe.interactions import peupler_interactions
+    from pharmeazor.graphe.interactions import peupler_interactions, peupler_retraits
     from pharmeazor.graphe.noeuds import peupler
 
     graphe = peupler()
     peupler_interactions(graphe, settings.reference_dir / "interactions_40molecules.csv")
+
+    # Mesure du 04/12/2026 : `peupler_retraits` n'etait appelee QUE par les
+    # tests. R2 -- << avertir si le medicament est retire >> -- ne pouvait donc
+    # jamais se declencher ici, quelles que soient les donnees : aucun noeud ne
+    # portait `source_retrait`. Elle rend toujours 0 sur l'extrait actuel, pour
+    # une seconde raison, mesuree elle aussi : les 80 marques communes aux deux
+    # CSV n'ont aucun numero d'enregistrement commun (DOLIPRANE retire sous
+    # 392/03 B 005/98/09, actif sous 201/03 B 007/00/24). Mais la regle est
+    # desormais branchee : le jour ou un retrait porte un numero du catalogue,
+    # elle avertira, au lieu de se taire sans que personne le sache.
+    retraits = settings.reference_dir / "retraits_40molecules.csv"
+    if retraits.exists():
+        peupler_retraits(graphe, retraits)
+
     peupler_documents(
         graphe,
         settings.processed_dir / "documents_index.json",

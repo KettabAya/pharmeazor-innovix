@@ -326,3 +326,49 @@ class TestLesTableauxDisloques:
         ids = {p["passage_id"] for p in trouves}
         assert "p-table" not in ids, "le tableau decale a atteint le modele"
         assert "p-redige" in ids, "la posologie correcte a ete emportee avec lui"
+
+
+class TestLeGrapheDuPipeline:
+    """Le graphe que le pipeline donne aux regles doit etre le graphe COMPLET.
+
+    Mesure du 04/12/2026 : `peupler_retraits` n'etait appelee que par les
+    tests. R2 -- << avertir si le medicament est retire >> -- ne pouvait donc
+    jamais se declencher dans le pipeline, quelles que soient les donnees,
+    puisque aucun noeud ne portait `source_retrait`. Une regle ecrite et jamais
+    branchee ne se voit pas : elle rend 0, exactement comme une regle branchee
+    que les donnees ne declenchent pas.
+    """
+
+    def test_les_trois_peuplements_sont_appeles(self, monkeypatch):
+        # `_charger_graphe_connaissances` porte @lru_cache(maxsize=1) : sans ce
+        # vidage, le test depend de ce qui a tourne avant lui -- si un autre
+        # test a deja construit le graphe, la fonction rend le cache sans rien
+        # appeler, et la liste reste vide pour une raison qui n'a rien a voir
+        # avec le branchement qu'on verifie.
+        pipeline._charger_graphe_connaissances.cache_clear()
+        appeles = []
+
+        import pharmeazor.graphe.documents as documents
+        import pharmeazor.graphe.interactions as interactions
+        import pharmeazor.graphe.noeuds as noeuds
+
+        monkeypatch.setattr(noeuds, "peupler", lambda *a, **k: appeles.append("noeuds"))
+        monkeypatch.setattr(
+            interactions, "peupler_interactions",
+            lambda *a, **k: appeles.append("interactions"),
+        )
+        monkeypatch.setattr(
+            interactions, "peupler_retraits",
+            lambda *a, **k: appeles.append("retraits"),
+        )
+        monkeypatch.setattr(
+            documents, "peupler_documents",
+            lambda *a, **k: appeles.append("documents"),
+        )
+
+        pipeline._charger_graphe_connaissances()
+        # Le cache garde le graphe bidon de ce test ; on le vide pour les suivants.
+        pipeline._charger_graphe_connaissances.cache_clear()
+
+        assert "retraits" in appeles, "R2 ne peut pas se declencher sans peupler_retraits"
+        assert appeles == ["noeuds", "interactions", "retraits", "documents"]
