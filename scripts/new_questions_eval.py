@@ -1,0 +1,151 @@
+"""Evaluation for the teacher's request.
+
+Part A - old 15 questions: re-run retrieval with a DETECTED filter only
+         (drug name read from the question string, no `molecule` field, no
+         expected-section keyword appended) to see what the 11/15 really is.
+Part B - 10 new questions through the full pipeline: one row per question.
+
+Needs the patched answer() that returns a "filter" entry (see the message).
+Put this file in eval/ and questions_new.yaml next to questions_subset.yaml.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import yaml
+
+from pharmeazor.answer.pipeline import (
+    answer,
+    extract_question,
+    resolve_drugs,
+    resolve_substances,
+    retrieve,
+)
+from pharmeazor.registry import noms_dans
+
+OLD_Q = Path("eval/questions_subset.yaml")
+NEW_Q = Path("eval/questions_new.yaml")
+OUT_MD = Path("eval/results/new_questions_eval.md")
+OUT_JSON = Path("eval/results/new_questions_eval.json")
+
+
+def detect(question: str) -> tuple[list[str], str]:
+    """Same detection as answer(): the model first, the catalogue as fallback.
+    Only the question string is read -- never an annotation."""
+    try:
+        names = extract_question(question).get("drugs", []) or []
+    except Exception:  # noqa: BLE001
+        names = []
+    if names:
+        return names, "llm"
+    names = noms_dans(question)
+    return names, ("catalogue" if names else "none")
+
+
+def cell(text: str, n: int = 140) -> str:
+    return " ".join((text or "").split())[:n].replace("|", "/")
+
+
+def part_a() -> tuple[str, list[dict]]:
+    data = yaml.safe_load(OLD_Q.read_text(encoding="utf-8"))["answerable"]
+    rows, hits = [], {"bm25": 0, "hybrid": 0}
+    for q in data:
+        names, src = detect(q["question"])
+        ids = resolve_drugs(names)
+        subs = resolve_substances(names)
+        row = {
+            "id": q["id"],
+            "molecule_annotation": q["molecule"],
+            "detected": names,
+            "name_source": src,
+            "expected_section": q["expected_section"],
+        }
+        for mode, hyb in (("bm25", False), ("hybrid", True)):
+            found = retrieve(q["question"], ids, top_k=3, substances=subs, hybride=hyb)
+            ok = any(p.get("section_type") == q["expected_section"] for p in found)
+            row[mode] = ok
+            hits[mode] += ok
+        rows.append(row)
+
+    n = len(rows)
+    md = "## Part A - old 15 questions, Detected filter only (top-3)\n\n"
+    md += f"BM25 + detected filter: **{hits['bm25']}/{n}** | hybrid + detected filter: **{hits['hybrid']}/{n}**\n\n"
+    md += "| # | Annotation (not used) | Detected from question | Source | Expected | BM25 | Hybrid |\n|---|---|---|---|---|---|---|\n"
+    for r in rows:
+        md += (
+            f"| {r['id']} | {r['molecule_annotation']} | {', '.join(r['detected']) or '-'} | "
+            f"{r['name_source']} | {r['expected_section']} | {'✔' if r['bm25'] else '✘'} | "
+            f"{'✔' if r['hybrid'] else '✘'} |\n"
+        )
+    return md, rows
+
+
+def part_b() -> tuple[str, list[dict]]:
+    qs = yaml.safe_load(NEW_Q.read_text(encoding="utf-8"))["questions"]
+    rows = []
+    for q in qs:
+        res = answer(q["question"])  # the question string only
+        f = res.get("filter", {})
+        refused = res["status"] == "refused"
+        rows.append(
+            {
+                "id": q["id"],
+                "type": q["type"],
+                "question": q["question"],
+                "expect": q["expect"],
+                "detected": bool(f.get("drugs")),
+                "drugs": f.get("drugs", []),
+                "filter_type": f.get("type", "?"),
+                "status": res["status"],
+                "answer": res["answer"],
+                "checks": res.get("checks", []),
+                "auto_ok": refused if q["expect"] == "refuse" else not refused,
+            }
+        )
+
+    md = "## Part B - 10 new questions through the full pipeline\n\n"
+    md += (
+        "| # | Type | Question | Drug detected from question? | Filter type | "
+        "Correct answer given? | Refused when no info? | Auto-check |\n"
+        "|---|---|---|---|---|---|---|---|\n"
+    )
+    for r in rows:
+        det = f"Yes ({', '.join(r['drugs'])})" if r["detected"] else "No"
+        correct = "to review by hand" if r["expect"] == "answer" and r["status"] != "refused" else (
+            "refused (wrong)" if r["expect"] == "answer" else "n/a"
+        )
+        refusal = ("n/a" if r["expect"] == "answer" else ("Yes" if r["status"] == "refused" else "NO"))
+        md += (
+            f"| {r['id']} | {r['type']} | {cell(r['question'], 80)} | {det} | {r['filter_type']} | "
+            f"{correct} | {refusal} | {'PASS' if r['auto_ok'] else 'FAIL'} |\n"
+        )
+    md += "\n### Answers (for the manual review)\n\n"
+    for r in rows:
+        why = "; ".join(c["reason"] for c in r["checks"] if c["verdict"] == "block")
+        md += f"- **{r['id']}** [{r['status']}] {cell(r['answer'], 1200)}"
+        md += (f"  (blocked by: {cell(why, 300)})" if why else "") + "\n"
+    md += (
+        "\nOracle filter: not possible by construction. `answer()` receives only the "
+        "question string; no expected answer or annotation reaches it.\n"
+    )
+    return md, rows
+
+
+def main() -> int:
+    md_a, rows_a = part_a()
+    md_b, rows_b = part_b()
+    OUT_MD.parent.mkdir(parents=True, exist_ok=True)
+    OUT_MD.write_text("# New evaluation\n\n" + md_a + "\n" + md_b, encoding="utf-8")
+    OUT_JSON.write_text(
+        json.dumps({"old_15_detected": rows_a, "new_10": rows_b}, indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    fails = [r["id"] for r in rows_b if not r["auto_ok"]]
+    print(f"Wrote {OUT_MD}")
+    print("Auto-check failures:", fails or "none")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

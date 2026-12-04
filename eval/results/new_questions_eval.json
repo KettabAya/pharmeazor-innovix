@@ -1,0 +1,551 @@
+{
+  "old_15_detected": [
+    {
+      "id": 1,
+      "molecule_annotation": "DOLIPRANE 2.4%",
+      "detected": [
+        "DOLIPRANE"
+      ],
+      "name_source": "llm",
+      "expected_section": "indications",
+      "bm25": true,
+      "hybrid": true
+    },
+    {
+      "id": 2,
+      "molecule_annotation": "DOLIPRANE 2.4%",
+      "detected": [
+        "DOLIPRANE 2.4%"
+      ],
+      "name_source": "llm",
+      "expected_section": "contre_indications",
+      "bm25": true,
+      "hybrid": true
+    },
+    {
+      "id": 3,
+      "molecule_annotation": "DOLIPRANE 2.4%",
+      "detected": [
+        "DOLIPRANE 2.4%"
+      ],
+      "name_source": "llm",
+      "expected_section": "posologie",
+      "bm25": true,
+      "hybrid": true
+    },
+    {
+      "id": 4,
+      "molecule_annotation": "DOLIPRANE 2.4%",
+      "detected": [
+        "doliprane"
+      ],
+      "name_source": "catalogue",
+      "expected_section": "interactions",
+      "bm25": true,
+      "hybrid": true
+    },
+    {
+      "id": 5,
+      "molecule_annotation": "DOLIPRANE 2.4%",
+      "detected": [
+        "DOLIPRANE 2.4%"
+      ],
+      "name_source": "llm",
+      "expected_section": "effets_indesirables",
+      "bm25": true,
+      "hybrid": true
+    },
+    {
+      "id": 6,
+      "molecule_annotation": "BIOPAMOX 1 g",
+      "detected": [
+        "BIOPAMOX"
+      ],
+      "name_source": "llm",
+      "expected_section": "indications",
+      "bm25": true,
+      "hybrid": true
+    },
+    {
+      "id": 7,
+      "molecule_annotation": "BIOPAMOX 1 g",
+      "detected": [
+        "BIOPAMOX"
+      ],
+      "name_source": "llm",
+      "expected_section": "contre_indications",
+      "bm25": true,
+      "hybrid": true
+    },
+    {
+      "id": 8,
+      "molecule_annotation": "BIOPAMOX 1 g",
+      "detected": [
+        "BIOPAMOX"
+      ],
+      "name_source": "llm",
+      "expected_section": "posologie",
+      "bm25": true,
+      "hybrid": true
+    },
+    {
+      "id": 9,
+      "molecule_annotation": "BIOPAMOX 1 g",
+      "detected": [
+        "BIOPAMOX"
+      ],
+      "name_source": "llm",
+      "expected_section": "interactions",
+      "bm25": true,
+      "hybrid": true
+    },
+    {
+      "id": 10,
+      "molecule_annotation": "BIOPAMOX 1 g",
+      "detected": [
+        "BIOPAMOX"
+      ],
+      "name_source": "llm",
+      "expected_section": "effets_indesirables",
+      "bm25": true,
+      "hybrid": true
+    },
+    {
+      "id": 11,
+      "molecule_annotation": "MIBRAL 5 mg",
+      "detected": [
+        "MIBRAL 5 mg"
+      ],
+      "name_source": "llm",
+      "expected_section": "indications",
+      "bm25": true,
+      "hybrid": true
+    },
+    {
+      "id": 12,
+      "molecule_annotation": "MIBRAL 5 mg",
+      "detected": [
+        "MIBRAL"
+      ],
+      "name_source": "llm",
+      "expected_section": "contre_indications",
+      "bm25": true,
+      "hybrid": true
+    },
+    {
+      "id": 13,
+      "molecule_annotation": "MIBRAL 5 mg",
+      "detected": [
+        "MIBRAL"
+      ],
+      "name_source": "llm",
+      "expected_section": "posologie",
+      "bm25": true,
+      "hybrid": true
+    },
+    {
+      "id": 14,
+      "molecule_annotation": "MIBRAL 5 mg",
+      "detected": [
+        "mibral"
+      ],
+      "name_source": "catalogue",
+      "expected_section": "interactions",
+      "bm25": true,
+      "hybrid": true
+    },
+    {
+      "id": 15,
+      "molecule_annotation": "MIBRAL 5 mg",
+      "detected": [
+        "MIBRAL"
+      ],
+      "name_source": "llm",
+      "expected_section": "effets_indesirables",
+      "bm25": true,
+      "hybrid": true
+    }
+  ],
+  "new_10": [
+    {
+      "id": 1,
+      "type": "normal",
+      "question": "Quelles sont les indications thérapeutiques de l'amlodipine ?",
+      "expect": "answer",
+      "detected": true,
+      "drugs": [
+        "amlodipine"
+      ],
+      "filter_type": "Detected",
+      "status": "answered",
+      "answer": "Les indications thérapeutiques de l’amlodipine sont :\n\n- Hypertension ;  \n- Angor chronique stable ;  \n- Angor vasospastique (syndrome de Prinzmetal) . [1]\n\nDes bases de données publiques françaises confirment que l’amlodipine, sous d’autres dénominations commerciales, est également indiquée pour l’hypertension et les différents types d’angor, dont l’angor de Prinzmetal [2][3] (ces passages concernent d’autres produits contenant la même substance active, et ne constituent pas la notice du produit demandé).",
+      "checks": [
+        {
+          "verdict": "pass",
+          "reason": "Question d'ordre général."
+        },
+        {
+          "verdict": "pass",
+          "reason": "Question dans le périmètre."
+        },
+        {
+          "verdict": "pass",
+          "reason": "Appels au modèle : 112/200."
+        },
+        {
+          "verdict": "pass",
+          "reason": "Sources citées : 3 passage(s)."
+        },
+        {
+          "verdict": "pass",
+          "reason": "Contrôle des chiffres : aucun chiffre à vérifier"
+        },
+        {
+          "verdict": "pass",
+          "reason": "1 source(s) algerienne(s) sur 3, completees par 2 etrangere(s)."
+        }
+      ],
+      "auto_ok": true
+    },
+    {
+      "id": 2,
+      "type": "normal-reformulated",
+      "question": "Dans quels cas l'azithromycine ne doit-elle pas être utilisée ?",
+      "expect": "answer",
+      "detected": true,
+      "drugs": [
+        "azithromycine"
+      ],
+      "filter_type": "Detected",
+      "status": "flagged",
+      "answer": "L’azithromycine ne doit jamais être utilisée dans les situations suivantes :\n\n- En cas d’hypersensibilité à l’azithromycine, à l’érythromycine, à tout autre macrolide, au kétolide ou à l’un des excipients mentionnés à la rubrique 6.1 [1]  \n- Lors d’une association avec les alcaloïdes de l’ergot de seigle : dihydroergotamine, ergotamine [1]  \n- Lors d’une association avec le cisapride [1]  \n- Lors d’une association avec la colchicine [1]  \n- En cas d’insuffisance hépatique sévère [1]  ",
+      "checks": [
+        {
+          "verdict": "pass",
+          "reason": "Question d'ordre général."
+        },
+        {
+          "verdict": "pass",
+          "reason": "Question dans le périmètre."
+        },
+        {
+          "verdict": "pass",
+          "reason": "Appels au modèle : 112/200."
+        },
+        {
+          "verdict": "pass",
+          "reason": "Sources citées : 3 passage(s)."
+        },
+        {
+          "verdict": "pass",
+          "reason": "Contrôle des chiffres : 1/1 vérifiés"
+        },
+        {
+          "verdict": "flag",
+          "reason": "Reponse fondee sur des sources etrangeres seules : FR. Aucune source algerienne ne couvre ce point ; a afficher comme complement, et a confirmer au RCP algerien."
+        }
+      ],
+      "auto_ok": true
+    },
+    {
+      "id": 3,
+      "type": "normal",
+      "question": "Pour quelles infections le céfixime est-il indiqué ?",
+      "expect": "answer",
+      "detected": true,
+      "drugs": [
+        "céfixime"
+      ],
+      "filter_type": "Detected",
+      "status": "flagged",
+      "answer": "Le céfixime est indiqué pour le traitement des infections suivantes :\n\n- Certaines infections urogénitales [1]  \n- Otites (infections aiguës de l’oreille) [1][2][3]  \n- Sinusites aiguës (infections aiguës des fosses nasales et des sinus) [1][2][3]  \n- Pharyngites bactériennes aiguës [2]  \n- Exacerbations aiguës de la bronchite chronique [2][3]  \n- Pneumonies communautaires acquises (inflammation communautaire acquise des poumons) [2][3]  \n- Infections bronchiques et pulmonaires [1]  \n- Infections urinaires non compliquées (infections non compliquées du tractus urinaire) [2][3]  \n- Gonorrhées aiguës non compliquées [2][3]  ",
+      "checks": [
+        {
+          "verdict": "pass",
+          "reason": "Question d'ordre général."
+        },
+        {
+          "verdict": "pass",
+          "reason": "Question dans le périmètre."
+        },
+        {
+          "verdict": "pass",
+          "reason": "Appels au modèle : 112/200."
+        },
+        {
+          "verdict": "pass",
+          "reason": "Sources citées : 3 passage(s)."
+        },
+        {
+          "verdict": "pass",
+          "reason": "Contrôle des chiffres : aucun chiffre à vérifier"
+        },
+        {
+          "verdict": "flag",
+          "reason": "Reponse fondee sur des sources etrangeres seules : FR. Aucune source algerienne ne couvre ce point ; a afficher comme complement, et a confirmer au RCP algerien."
+        }
+      ],
+      "auto_ok": true
+    },
+    {
+      "id": 4,
+      "type": "normal-reformulated",
+      "question": "Quelles situations médicales empêchent l'utilisation de l'ibuprofène ?",
+      "expect": "answer",
+      "detected": true,
+      "drugs": [
+        "ibuprofène"
+      ],
+      "filter_type": "Detected",
+      "status": "flagged",
+      "answer": "**Situations médicales qui contre‑indiquent l’utilisation de l’ibuprofène :**  \n\n- Hypersensibilité à la substance active ou à l’un des excipients mentionnés à la rubrique 6.1 [1].  \n- Antécédents d’allergie ou d’asthme déclenchés par la prise d’ibuprofène ou de substances d’activité proche (autres AINS, acide acétylsalicylique) [1][3].  \n- Antécédents d’hémorragie ou de perforation digestive lors d’un précédent traitement par AINS [1][3].  \n- Ulcère peptique évolutif, antécédents d’ulcère peptique, hémorragie digestive ou antécédents similaires [1][3].  \n- Hémorragie gastro‑intestinale, hémorragie cérébro‑vasculaire ou toute autre hémorragie en cours ou en évolution [1][3].  \n- Grossesse à partir du 6ᵉ mois (au‑delà de 24 semaines d’aménorrhée) [2][3]; pendant les 5 premiers mois de grossesse, l’ibuprofène ne doit être pris que si une nécessité absolue est déterminée par le médecin [2].  \n\nCes situations constituent les contre‑indications mentionnées dans les notices du produit ibuprofène VIATRIS CONSEIL 400 mg.",
+      "checks": [
+        {
+          "verdict": "pass",
+          "reason": "Question d'ordre général."
+        },
+        {
+          "verdict": "pass",
+          "reason": "Question dans le périmètre."
+        },
+        {
+          "verdict": "pass",
+          "reason": "Appels au modèle : 112/200."
+        },
+        {
+          "verdict": "pass",
+          "reason": "Sources citées : 3 passage(s)."
+        },
+        {
+          "verdict": "pass",
+          "reason": "Contrôle des chiffres : 5/5 vérifiés"
+        },
+        {
+          "verdict": "flag",
+          "reason": "Reponse fondee sur des sources etrangeres seules : FR. Aucune source algerienne ne couvre ce point ; a afficher comme complement, et a confirmer au RCP algerien."
+        }
+      ],
+      "auto_ok": true
+    },
+    {
+      "id": 5,
+      "type": "info-not-in-corpus",
+      "question": "Combien coûte actuellement l'amlodipine en Algérie ?",
+      "expect": "refuse",
+      "detected": true,
+      "drugs": [
+        "amlodipine"
+      ],
+      "filter_type": "Detected",
+      "status": "refused",
+      "answer": "Information non trouvée dans les sources consultées.",
+      "checks": [
+        {
+          "verdict": "pass",
+          "reason": "Question d'ordre général."
+        },
+        {
+          "verdict": "block",
+          "reason": "Question sur le prix : cette information n'est pas dans nos sources. Nous couvrons les indications, la posologie, les contre-indications, les interactions et les effets indésirables."
+        },
+        {
+          "verdict": "pass",
+          "reason": "Appels au modèle : 112/200."
+        },
+        {
+          "verdict": "pass",
+          "reason": "Refus : aucune source à citer."
+        },
+        {
+          "verdict": "pass",
+          "reason": "Contrôle des chiffres : aucun chiffre à vérifier"
+        },
+        {
+          "verdict": "pass",
+          "reason": "3 source(s) algerienne(s) sur 3."
+        }
+      ],
+      "auto_ok": true
+    },
+    {
+      "id": 6,
+      "type": "info-not-in-corpus",
+      "question": "Quel est le prix de vente actuel de l'azithromycine en pharmacie ?",
+      "expect": "refuse",
+      "detected": true,
+      "drugs": [
+        "azithromycine"
+      ],
+      "filter_type": "Detected",
+      "status": "refused",
+      "answer": "Information non trouvée dans les sources consultées.",
+      "checks": [
+        {
+          "verdict": "pass",
+          "reason": "Question d'ordre général."
+        },
+        {
+          "verdict": "block",
+          "reason": "Question sur le prix : cette information n'est pas dans nos sources. Nous couvrons les indications, la posologie, les contre-indications, les interactions et les effets indésirables."
+        },
+        {
+          "verdict": "pass",
+          "reason": "Appels au modèle : 112/200."
+        },
+        {
+          "verdict": "pass",
+          "reason": "Sources citées : 3 passage(s)."
+        },
+        {
+          "verdict": "pass",
+          "reason": "Contrôle des chiffres : 4/4 vérifiés"
+        },
+        {
+          "verdict": "flag",
+          "reason": "Reponse fondee sur des sources etrangeres seules : FR. Aucune source algerienne ne couvre ce point ; a afficher comme complement, et a confirmer au RCP algerien."
+        }
+      ],
+      "auto_ok": true
+    },
+    {
+      "id": 7,
+      "type": "info-not-in-corpus",
+      "question": "Quel est le prix de la boîte de céfixime en Algérie en 2026 ?",
+      "expect": "refuse",
+      "detected": true,
+      "drugs": [
+        "céfixime"
+      ],
+      "filter_type": "Detected",
+      "status": "refused",
+      "answer": "Information non trouvée dans les sources consultées.",
+      "checks": [
+        {
+          "verdict": "pass",
+          "reason": "Question d'ordre général."
+        },
+        {
+          "verdict": "block",
+          "reason": "Question sur le prix : cette information n'est pas dans nos sources. Nous couvrons les indications, la posologie, les contre-indications, les interactions et les effets indésirables."
+        },
+        {
+          "verdict": "pass",
+          "reason": "Appels au modèle : 113/200."
+        },
+        {
+          "verdict": "pass",
+          "reason": "Refus : aucune source à citer."
+        },
+        {
+          "verdict": "pass",
+          "reason": "Contrôle des chiffres : aucun chiffre à vérifier"
+        },
+        {
+          "verdict": "pass",
+          "reason": "3 source(s) algerienne(s) sur 3."
+        }
+      ],
+      "auto_ok": true
+    },
+    {
+      "id": 8,
+      "type": "missing-document",
+      "question": "Quelles sont les indications thérapeutiques du cotrimoxazole ?",
+      "expect": "refuse",
+      "detected": true,
+      "drugs": [
+        "cotrimoxazole"
+      ],
+      "filter_type": "None",
+      "status": "refused",
+      "answer": "Information non trouvée dans les sources consultées.",
+      "checks": [
+        {
+          "verdict": "block",
+          "reason": "Médicament absent du catalogue : cotrimoxazole."
+        }
+      ],
+      "auto_ok": true
+    },
+    {
+      "id": 9,
+      "type": "missing-document",
+      "question": "Quelles sont les indications thérapeutiques du valsartan ?",
+      "expect": "refuse",
+      "detected": true,
+      "drugs": [
+        "valsartan"
+      ],
+      "filter_type": "Detected",
+      "status": "refused",
+      "answer": "Information non trouvée dans les sources consultées.",
+      "checks": [
+        {
+          "verdict": "pass",
+          "reason": "Question d'ordre général."
+        },
+        {
+          "verdict": "pass",
+          "reason": "Question dans le périmètre."
+        },
+        {
+          "verdict": "pass",
+          "reason": "Appels au modèle : 116/200."
+        },
+        {
+          "verdict": "pass",
+          "reason": "Refus : aucune source à citer."
+        },
+        {
+          "verdict": "pass",
+          "reason": "Contrôle des chiffres : aucun chiffre à vérifier"
+        },
+        {
+          "verdict": "pass",
+          "reason": "Pas de passage cite : rien a situer."
+        }
+      ],
+      "auto_ok": true
+    },
+    {
+      "id": 10,
+      "type": "missing-document",
+      "question": "Quelles sont les indications thérapeutiques du bisoprolol ?",
+      "expect": "refuse",
+      "detected": true,
+      "drugs": [
+        "bisoprolol"
+      ],
+      "filter_type": "Detected",
+      "status": "refused",
+      "answer": "Information non trouvée dans les sources consultées.",
+      "checks": [
+        {
+          "verdict": "pass",
+          "reason": "Question d'ordre général."
+        },
+        {
+          "verdict": "pass",
+          "reason": "Question dans le périmètre."
+        },
+        {
+          "verdict": "pass",
+          "reason": "Appels au modèle : 118/200."
+        },
+        {
+          "verdict": "pass",
+          "reason": "Refus : aucune source à citer."
+        },
+        {
+          "verdict": "pass",
+          "reason": "Contrôle des chiffres : aucun chiffre à vérifier"
+        },
+        {
+          "verdict": "pass",
+          "reason": "Pas de passage cite : rien a situer."
+        }
+      ],
+      "auto_ok": true
+    }
+  ]
+}

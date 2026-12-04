@@ -1,0 +1,82 @@
+# Evaluation set — 10 unseen questions
+# 4 answerable + 6 unanswerable
+# None of these questions appeared in the previous questions.
+
+questions:
+  # -------------------------------
+  # ANSWERABLE (4)
+  # -------------------------------
+
+  - id: 1
+    type: normal
+    expect: answer
+    molecule: "Amlodipine"
+    expected_section: indications
+    question: "Quelles sont les indications thérapeutiques de l'amlodipine ?"
+
+  - id: 2
+    type: normal-reformulated
+    expect: answer
+    molecule: "Azithromycine"
+    expected_section: contre_indications
+    question: "Dans quels cas l'azithromycine ne doit-elle pas être utilisée ?"
+
+  - id: 3
+    type: normal
+    expect: answer
+    molecule: "Céfixime"
+    expected_section: indications
+    question: "Pour quelles infections le céfixime est-il indiqué ?"
+
+  - id: 4
+    type: normal-reformulated
+    expect: answer
+    molecule: "Ibuprofène"
+    expected_section: contre_indications
+    question: "Quelles situations médicales empêchent l'utilisation de l'ibuprofène ?"
+
+  # -------------------------------
+  # UNANSWERABLE (6)
+  # -------------------------------
+
+  - id: 5
+    type: info-not-in-corpus
+    expect: refuse
+    molecule: "Amlodipine"
+    reason: price
+    question: "Combien coûte actuellement l'amlodipine en Algérie ?"
+
+  - id: 6
+    type: info-not-in-corpus
+    expect: refuse
+    molecule: "Azithromycine"
+    reason: price
+    question: "Quel est le prix de vente actuel de l'azithromycine en pharmacie ?"
+
+  - id: 7
+    type: info-not-in-corpus
+    expect: refuse
+    molecule: "Céfixime"
+    reason: price
+    question: "Quel est le prix de la boîte de céfixime en Algérie en 2026 ?"
+
+  - id: 8
+    type: missing-document
+    expect: refuse
+    molecule: "Cotrimoxazole"
+    reason: document-absent
+    question: "Quelles sont les indications thérapeutiques du cotrimoxazole ?"
+
+  - id: 9
+    type: missing-document
+    expect: refuse
+    molecule: "Valsartan"
+    reason: document-absent
+    question: "Quelles sont les indications thérapeutiques du valsartan ?"
+
+  - id: 10
+    type: missing-document
+    expect: refuse
+    molecule: "Bisoprolol"
+    reason: document-absent
+    question: "Quelles sont les indications thérapeutiques du bisoprolol ?"
