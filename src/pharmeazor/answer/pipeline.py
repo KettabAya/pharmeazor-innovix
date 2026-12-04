@@ -228,6 +228,85 @@ POIDS_AUTORITE = 0.15
 SECTIONS_CATALOGUE = frozenset({"produit", "retrait", "equivalents"})
 
 
+#: Les signes que laisse un OCR qui a echoue sur une image. `<` et `>` n'en
+#: font PAS partie : ils sont legitimes dans << Peu frequent (>= 1/1 000,
+#: < 1/100) >>, qui revient dans tous les RCP.
+_BRUIT_OCR = re.compile(r"[�~^`\{}|]")
+
+#: Au-dela de cette part de signes de bruit, le passage n'est pas lisible.
+#:
+#: Mesure du 04/12/2026 sur les 69 278 passages. Les cinq passages les plus
+#: bruites du corpus entier viennent tous du MEME document,
+#: `paracetamol_doliprane_2.4_notice` -- l'OCR d'une photographie de notice
+#: papier, dont le JSON source ne contient aucun texte de notice. Les deux
+#: pires sont une TABLE DE DOSES PEDIATRIQUES PAR POIDS :
+#:
+#:     0,0989  << 2.5 ml de suspension ~!~a~'ad~ol 7 - 8 kg 90 mg de ... >>
+#:     0,0406  << 12.5 mt de suspension ... 4RO ma de lSml de suspension >>
+#:
+#: << mt >> pour ml, << 4RO ma >> pour un nombre de milligrammes, << lSml >>
+#: pour 15 ml. Un modele qui cite cela donne une dose fausse a un enfant, et
+#: aucune verification ne peut le rattraper : la dose juste n'est nulle part
+#: dans nos sources. Le passage suivant du corpus est a 0,0035, et aucun autre
+#: document n'atteint 0,005 -- le seuil ne retient que cette notice-la.
+#:
+#: Le filtre est pose ICI, a la recherche, et non a la construction du corpus :
+#: retirer cinq passages changerait la liste des identifiants, et
+#: `EmbIndex._cache_utilisable` refuserait alors tout le cache des embeddings,
+#: imposant un reencodage des 69 273 passages a chaque membre de l'equipe. Le
+#: texte ne doit pas atteindre le modele ; il n'a pas besoin de disparaitre du
+#: fichier.
+PART_DE_BRUIT_MAXIMALE = 0.005
+
+
+def _illisible(passage: dict) -> bool:
+    """Le texte de ce passage est-il abime au point de ne plus rien dire ?"""
+    texte = passage.get("text") or ""
+    if len(texte) < 40:
+        return False
+    return len(_BRUIT_OCR.findall(texte)) / len(texte) >= PART_DE_BRUIT_MAXIMALE
+
+
+#: Une masse suivie aussitot de << de >> puis d'un autre nombre : deux cellules
+#: d'un tableau mises bout a bout. Un texte redige ecrit << 72 mg, soit 3 ml >>,
+#: jamais << 72 mg de 3 ml >>.
+_CELLULES_COLLEES = re.compile(r"\d+(?:[.,]\d+)?\s*(?:mg|g)\s+de\s+\d", re.IGNORECASE)
+
+
+def _tableau_disloque(passage: dict) -> bool:
+    """Ce passage est-il un tableau de doses dont les colonnes ont glisse ?
+
+    Mesure du 04/12/2026. `paracetamol_doliprane_2.4_rcp` porte un tableau de
+    doses pediatriques dont la colonne des milligrammes a glisse d'une ligne a
+    l'extraction. Le produit titre 2,4 % -- 24 mg/ml -- donc chaque ligne se
+    verifie par le calcul :
+
+        poids      volume   mg ecrits    volume x 24
+         5- 6 kg    3 ml      72 mg          72   juste
+         7- 8 kg    4 ml     (absent)        96
+         9-10 kg    5 ml      96 mg         120   FAUX
+        14-16 kg    8 ml     120 mg         192   FAUX
+
+    Interroge sur un enfant de 10 kg, le systeme a repondu << 96 mg, soit 5 ml
+    >> : c'est exactement ce que le document dit, et c'est un cinquieme de
+    moins que la dose. Le controle des chiffres a valide 3/3, parce que chaque
+    nombre figure bien dans le passage -- il ne peut pas verifier que le nombre
+    appartient a la bonne ligne.
+
+    Rien d'autre ne signale ce defaut : ce passage ne porte aucun caractere de
+    bruit, `_illisible` le laisse donc passer. Trois passages des 69 278 portent
+    cette signature, tous de ce produit. Un passage de posologie redige --
+    `bdm-67770378`, << De 6 a 9 ans (22-30kg) : 1 demi comprime par prise >> --
+    ne la porte pas, et doit continuer a repondre.
+
+    La dose juste n'est dans aucune de nos sources : la deduire du titrage
+    serait un calcul de notre part, pas une citation. Le systeme doit donc se
+    taire sur ce point et le declarer, jusqu'a ce que le tableau soit ressaisi
+    a la main depuis le document d'origine.
+    """
+    return bool(_CELLULES_COLLEES.search(passage.get("text") or ""))
+
+
 def _ecarte_du_catalogue(passage: dict, rubrique: str | None) -> bool:
     """Ce passage est-il une ligne de catalogue alors qu'on demande une rubrique clinique ?"""
     if rubrique not in RUBRIQUES:
@@ -515,6 +594,8 @@ def retrieve_bm25(
             continue
         if _ecarte_du_catalogue(p, rubrique):
             continue
+        if _illisible(p) or _tableau_disloque(p):
+            continue
         retenus.append((r.score * _poids(p, rubrique), {**p, "score": r.score}))
 
     retenus.sort(key=lambda couple: -couple[0])
@@ -687,6 +768,10 @@ def retrieve(
         # bisoprolol >> etaient encore des lignes de nomenclature, arrivees par
         # les embeddings.
         if _ecarte_du_catalogue(p, rubrique):
+            continue
+        # Dans la fusion, donc sur les deux voies : un passage illisible arrive
+        # par les vecteurs aussi bien que par les mots.
+        if _illisible(p) or _tableau_disloque(p):
             continue
 
         cle = _cle_texte(p)
