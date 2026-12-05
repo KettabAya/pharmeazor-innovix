@@ -1,20 +1,19 @@
 
 import re
 import time
+from pathlib import Path
 from urllib.parse import urljoin
 
 import pandas as pd
-from selenium import webdriver
-from selenium.webdriver.common.by import By
-from selenium.webdriver.common.keys import Keys
-from selenium.webdriver.support.ui import WebDriverWait
-from selenium.webdriver.support import expected_conditions as EC
-from selenium.common.exceptions import TimeoutException
-
-from pathlib import Path
-
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from playwright.sync_api import expect, sync_playwright
+from selenium import webdriver
+from selenium.common.exceptions import TimeoutException
+from selenium.webdriver.common.by import By
+from selenium.webdriver.common.keys import Keys
+from selenium.webdriver.support import expected_conditions as EC
+from selenium.webdriver.support.ui import WebDriverWait
+
 DOSSIER_PDF = Path("data/row-data/PDF/pdf-françe-")
 DOCUMENTS = {
     "fiche_info": ("Fiche info", "tabpanel-fiche-info-panel"),
@@ -381,8 +380,14 @@ def extract_medication_links(driver):
 
         try:
             # Wait for the actual data/page change.
+            # old_page / old_links are bound as defaults on purpose: the lambda
+            # must compare against THIS iteration's values. wait.until calls it
+            # straight away, so late binding happens to work today -- but the
+            # day this wait is moved, deferred or retried, a free variable would
+            # read whatever the loop holds by then, and the wait would compare a
+            # page against itself and never time out.
             wait.until(
-                lambda d: (
+                lambda d, old_page=old_page, old_links=old_links: (
                     get_current_page() != old_page
                     or tuple(get_page_links()) != old_links
                 )
@@ -510,8 +515,9 @@ def extract_medication_links(driver):
 
         # Wait until page content changes
         try:
+            # old_signature bound as a default, for the same reason as above.
             wait.until(
-                lambda d: tuple(
+                lambda d, old_signature=old_signature: tuple(
                     element.get_attribute("href")
                     for element in d.find_elements(
                         By.CSS_SELECTOR,

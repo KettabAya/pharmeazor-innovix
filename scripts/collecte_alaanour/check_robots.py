@@ -1,19 +1,18 @@
 
-import requests
 import json
 import logging
-import sys
 import re
-
+import sys
+from datetime import UTC, datetime
+from logging.handlers import RotatingFileHandler
 from pathlib import Path
-from datetime import datetime, timezone
 from urllib.parse import urlsplit, urlunsplit
 from urllib.robotparser import RobotFileParser
-from logging.handlers import RotatingFileHandler
+
+import requests
 
 # Import websites and authority information
 from source_authority import get_all_sources
-
 
 # ==========================================
 # CONFIGURATION
@@ -271,7 +270,7 @@ def check_robots(source):
         "request_rate": None,
 
         "checked_at": datetime.now(
-            timezone.utc
+            UTC
         ).isoformat()
     }
 

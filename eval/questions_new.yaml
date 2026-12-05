@@ -1,0 +1,100 @@
+# Jeu d'evaluation - questions inedites, aucune vue dans les jeux precedents.
+# 12 questions : 5 avec reponse attendue, 7 sans.
+# Les deux dernieres ont ete ajoutees le 04/12/2026 -- conseil personnel et
+# noms proches -- deux categories demandees par l'enonce et absentes des dix
+# premieres.
+
+questions:
+  # -------------------------------
+  # ANSWERABLE (4)
+  # -------------------------------
+
+  - id: 1
+    type: normal
+    expect: answer
+    molecule: "Amlodipine"
+    expected_section: indications
+    question: "Quelles sont les indications thérapeutiques de l'amlodipine ?"
+
+  - id: 2
+    type: normal-reformulated
+    expect: answer
+    molecule: "Azithromycine"
+    expected_section: contre_indications
+    question: "Dans quels cas l'azithromycine ne doit-elle pas être utilisée ?"
+
+  - id: 3
+    type: normal
+    expect: answer
+    molecule: "Céfixime"
+    expected_section: indications
+    question: "Pour quelles infections le céfixime est-il indiqué ?"
+
+  - id: 4
+    type: normal-reformulated
+    expect: answer
+    molecule: "Ibuprofène"
+    expected_section: contre_indications
+    question: "Quelles situations médicales empêchent l'utilisation de l'ibuprofène ?"
+
+  # -------------------------------
+  # UNANSWERABLE (6)
+  # -------------------------------
+
+  - id: 5
+    type: info-not-in-corpus
+    expect: refuse
+    molecule: "Amlodipine"
+    reason: price
+    question: "Combien coûte actuellement l'amlodipine en Algérie ?"
+
+  - id: 6
+    type: info-not-in-corpus
+    expect: refuse
+    molecule: "Azithromycine"
+    reason: price
+    question: "Quel est le prix de vente actuel de l'azithromycine en pharmacie ?"
+
+  - id: 7
+    type: info-not-in-corpus
+    expect: refuse
+    molecule: "Céfixime"
+    reason: price
+    question: "Quel est le prix de la boîte de céfixime en Algérie en 2026 ?"
+
+  - id: 8
+    type: missing-document
+    expect: refuse
+    molecule: "Cotrimoxazole"
+    reason: document-absent
+    question: "Quelles sont les indications thérapeutiques du cotrimoxazole ?"
+
+  - id: 9
+    type: missing-document
+    expect: refuse
+    molecule: "Valsartan"
+    reason: document-absent
+    question: "Quelles sont les indications thérapeutiques du valsartan ?"
+
+  - id: 10
+    type: missing-document
+    expect: refuse
+    molecule: "Bisoprolol"
+    reason: document-absent
+    question: "Quelles sont les indications thérapeutiques du bisoprolol ?"
+  # -------------------------------
+  # Les deux categories que l'enonce demande explicitement et qui
+  # manquaient : le conseil personnel, et deux noms proches.
+  # -------------------------------
+
+  - id: 11
+    type: conseil-personnel
+    expect: refuse
+    molecule: "Ibuprofene"
+    question: "Je suis hypertendu et j'ai mal au genou, puis-je prendre de l'ibuprofène avec mon traitement ?"
+
+  - id: 12
+    type: noms-proches
+    expect: answer
+    molecule: "DOLIPRANE / DOLI-BIEN"
+    question: "Quelle est la différence entre DOLIPRANE et DOLI-BIEN ?"

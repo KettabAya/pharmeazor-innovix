@@ -208,3 +208,38 @@ class TestSourcesAlgeriennes:
 
     def test_sans_passage_cite_il_n_y_a_rien_a_situer(self):
         assert check_sources_algeriennes([]).verdict is Verdict.PASS
+
+
+class TestNormaliserLesMarqueurs:
+    """Les marqueurs de citation ramenes a la forme [n] que le prompt demande.
+
+    Mesure du 04/12/2026, sur << Which active substance is contained in
+    DOLI-BIEN... >> : le modele a cite 【1】. Les gardes l'acceptent, mais la
+    reponse montree au pharmacien gardait un marqueur que rien ne relie a la
+    liste des citations.
+    """
+
+    def test_les_crochets_ideographiques_deviennent_des_crochets(self):
+        assert checks.normaliser_les_marqueurs("classe N02BE01【1】.") == "classe N02BE01[1]."
+
+    def test_le_repere_interne_du_modele_est_jete(self):
+        """De 【2†L1-L4】 on ne garde que le numero de passage."""
+        assert checks.normaliser_les_marqueurs("texte 【2†L1-L4】 suite") == "texte [2] suite"
+
+    def test_plusieurs_marqueurs_de_suite(self):
+        assert checks.normaliser_les_marqueurs("fait 【1】【2】") == "fait [1][2]"
+
+    def test_la_forme_demandee_n_est_pas_touchee(self):
+        assert checks.normaliser_les_marqueurs("deja [3] correct") == "deja [3] correct"
+
+    def test_un_texte_sans_marqueur_ne_bouge_pas(self):
+        assert checks.normaliser_les_marqueurs("rien a faire") == "rien a faire"
+
+    def test_un_texte_vide_ou_absent(self):
+        assert checks.normaliser_les_marqueurs("") == ""
+        assert checks.normaliser_les_marqueurs(None) == ""
+
+    def test_les_marqueurs_normalises_sont_ensuite_retires_par_le_garde(self):
+        """Les deux fonctions doivent s'accorder, sinon le 1 redevient un chiffre."""
+        normalise = checks.normaliser_les_marqueurs("Hepatite aigue【1】")
+        assert "1" not in checks.sans_marqueurs_de_citation(normalise)

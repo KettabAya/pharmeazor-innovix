@@ -1,12 +1,12 @@
-import pandas as pd
-import re
-import requests
-from bs4 import BeautifulSoup
 import json
-from urllib.parse import urljoin
+import re
 import time
 from pathlib import Path
+from urllib.parse import urljoin
 
+import pandas as pd
+import requests
+from bs4 import BeautifulSoup
 
 df = pd.read_excel("config/Projet2_Liste_40_medicaments.xlsx")
 medicines = (
@@ -235,7 +235,15 @@ def extract_medication_links(medication_name):
 
         url = urljoin(BASE_URL, link_tag["href"])
 
-      
+        # seen_urls was created above and never used: the de-duplication was
+        # intended and never written. Measured on the data already collected
+        # (data/raw/dzair, 40 files) the site serves no duplicate card, so
+        # nothing downstream was wrong -- but a search that paginates back over
+        # a card would have recorded the same medicine twice.
+        if url in seen_urls:
+            continue
+        seen_urls.add(url)
+
         card_classes = card.get("class", [])
 
         if "retrait" in card_classes:

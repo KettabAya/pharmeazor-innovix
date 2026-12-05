@@ -21,6 +21,7 @@ __all__ = [
     "MAX_LLM_CALLS",
     "check_numbers",
     "sans_marqueurs_de_citation",
+    "normaliser_les_marqueurs",
     "sans_le_dosage_du_nom",
     "check_sources_present",
     "check_out_of_scope",
@@ -81,6 +82,31 @@ def sans_marqueurs_de_citation(texte: str) -> str:
     reponse citee sans autre chiffre tombait de la meme facon.
     """
     return _MARQUEUR_DE_CITATION.sub(" ", texte or "")
+
+
+#: Le modele cite parfois entre crochets ideographiques -- 【1】, 【1†L1-L4】 --
+#: alors que le prompt reclame [1] et interdit toute autre forme.
+_MARQUEUR_IDEOGRAPHIQUE = re.compile(r"【[^】]*?(\d+)[^】]*?】")
+
+
+def normaliser_les_marqueurs(texte: str) -> str:
+    """Ramener les marqueurs de citation a la forme [n] que le prompt demande.
+
+    Mesure du 04/12/2026, sur << Which active substance is contained in
+    DOLI-BIEN... >> : le modele a rendu une reponse juste, citee 【1】. Les gardes
+    acceptent cette forme -- ils la retirent avant de verifier les chiffres --,
+    mais c'est la reponse MONTREE au pharmacien qui la gardait, et un marqueur
+    que rien ne relie a la liste des citations ne se remonte pas a sa source.
+
+    Le prompt le demande deja ; une consigne ne garantit pas la forme, une
+    normalisation si. Seuls les crochets ideographiques sont convertis : ils
+    n'apparaissent ni dans le corpus ni dans les questions, alors que des
+    parentheses pourraient appartenir au texte.
+
+    De 【1†L1-L4】, on garde le premier nombre : le reste est un repere interne au
+    modele, pas un numero de passage.
+    """
+    return _MARQUEUR_IDEOGRAPHIQUE.sub(lambda m: f"[{m.group(1)}]", texte or "")
 
 
 #: Les unites qui peuvent suivre un dosage dans un nom de produit.

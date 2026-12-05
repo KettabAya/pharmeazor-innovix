@@ -61,5 +61,19 @@ target-version = "py311"
 select = ["E", "F", "I", "UP", "B", "SIM"]
 ignore = ["E501"]
 
+# Un carnet n'est pas un module, et quatre de ces regles le traitent comme s'il
+# en etait un. Mesure du 04/12/2026 : les carnets portaient 37 des 55 erreurs du
+# depot, et aucune n'etait un defaut -- un import au milieu d'une cellule (E402),
+# un bloc d'imports non trie par cellule (I001), un import garde pour la cellule
+# suivante (F401), un `if x: y` d'une ligne (E701) et un `l` de boucle (E741)
+# sont la facon normale d'ecrire un carnet d'exploration. Les signaler noyait les
+# 17 erreurs des fichiers .py, qui elles comptaient : trois variables de boucle
+# non liees et une deduplication jamais ecrite.
+#
+# Les regles qui trouvent de vrais defauts (F821 nom inconnu, B rest, UP) restent
+# actives sur les carnets.
+[tool.ruff.lint.per-file-ignores]
+"*.ipynb" = ["E402", "E701", "E731", "E741", "F401", "I001", "E401", "B007"]
+
 [tool.coverage.run]
 source = ["src/pharmeazor"]

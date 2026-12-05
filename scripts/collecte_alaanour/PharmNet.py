@@ -9,7 +9,7 @@ import json
 import mimetypes
 import re
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
 
@@ -432,7 +432,7 @@ def save_all_generiques(drug, equivalents):
     save_json({
         'dci_recherchee': drug,
         'source': BASE_URL,
-        'date_collecte_utc': datetime.now(timezone.utc).isoformat(),
+        'date_collecte_utc': datetime.now(UTC).isoformat(),
         'note': 'Équivalents thérapeutiques affichés; pas nécessairement des médicaments génériques.',
         'total': len(unique),
         'equivalents': list(unique.values()),

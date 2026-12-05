@@ -73,6 +73,13 @@ ETAPES: tuple[Etape, ...] = (
     Etape(
         "Passages du registre",
         "construire_corpus.py",
+        # Le suffixe n'est pas decoratif : sans lui, construire_corpus.py ecrit
+        # corpus_semaine1.jsonl. Mesure du 04/12/2026 : cette etape annoncait
+        # produire corpus_40molecules.jsonl et ne le touchait jamais, donc le
+        # fichier que l'index unique relit datait d'une version anterieure du
+        # code -- exactement le resultat silencieusement faux contre lequel ce
+        # script a ete ecrit.
+        arguments=["--suffixe", "_40molecules"],
         requiert=["data/reference/drugs_40molecules.csv"],
         produit=["data/processed/corpus_40molecules.jsonl"],
     ),

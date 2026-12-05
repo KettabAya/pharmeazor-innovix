@@ -58,6 +58,7 @@ from pharmeazor.collect.bdm import (  # noqa: E402
 )
 from pharmeazor.config import MOLECULES_PROJET, settings  # noqa: E402
 from pharmeazor.extract.sections import split_sections  # noqa: E402
+from pharmeazor.normalize.intitule import bases_du_passage  # noqa: E402
 from pharmeazor.schemas import Passage  # noqa: E402
 
 RACINE_PDF = ROOT / "data" / "raw" / "bdm" / "row-data" / "pdf" / "bdm_pdf"
@@ -202,7 +203,18 @@ def main() -> int:
                         "passage_id": passage.passage_id,
                         "doc_id": passage.doc_id,
                         "section": passage.section,
+                        # Le nom du dossier de collecte, garde tel quel : il
+                        # dit ce que la collecte VISAIT, et sert de repli.
                         "molecule": document.molecule_normalisee,
+                        # Les substances, lues dans l'intitule du document.
+                        # Mesure du 04/12/2026 : 317 des 974 intitules
+                        # francais annoncent une association, et le nom du
+                        # dossier n'en nomme qu'une. Un RCP de DOLIRHUMEPRO
+                        # (paracetamol + pseudoephedrine + doxylamine) range
+                        # dans paracetamol/ passait pour du paracetamol seul.
+                        "dci_bases": bases_du_passage(
+                            document.intitule, document.molecule_normalisee
+                        ),
                         "type_document": document.type_document,
                         "text": passage.text,
                         "source_id": provenance.source_id,

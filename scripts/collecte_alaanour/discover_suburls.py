@@ -1,13 +1,11 @@
 import json
 import logging
-import re
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 from urllib.robotparser import RobotFileParser
 
 import requests
 from bs4 import BeautifulSoup
-
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 

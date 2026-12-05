@@ -133,6 +133,44 @@ def test_un_groupe_de_deux_produits_les_nomme_tous():
     assert "EFFERALGAN" in p.text
 
 
+def test_chaque_groupe_porte_SA_substance_et_pas_celle_du_dernier():
+    """Deux groupes, deux substances : chacun la sienne.
+
+    Mesure du 04/12/2026 : le passage lisait la variable de la boucle de
+    regroupement apres sa course, donc la DERNIERE ligne du fichier. Les 149
+    passages d'equivalents du corpus annoncaient tous la meme substance, y
+    compris celui dont le texte parle de CELECOXIB. Un seul groupe ne montre
+    rien -- sa ligne est aussi la derniere --, il en faut deux.
+    """
+    base = {
+        "strength": "500MG",
+        "form_family": "ORAL SEC",
+        "group_size": "2",
+        "form": "COMPRIME",
+        "packaging": "B/16",
+        "registration_no": "318/03",
+        "status": "Enregistre",
+    }
+    lignes = [
+        {**base, "group_id": "G1", "inn": "PARACETAMOL", "inn_produit": "PARACETAMOL",
+         "drug_id": "D001", "brand_name": "DOLIPRANE", "lab_name": "A"},
+        {**base, "group_id": "G1", "inn": "PARACETAMOL", "inn_produit": "PARACETAMOL",
+         "drug_id": "D002", "brand_name": "EFFERALGAN", "lab_name": "B"},
+        {**base, "group_id": "G2", "inn": "CELECOXIB", "inn_produit": "CELECOXIB",
+         "drug_id": "D003", "brand_name": "CELEBREX", "lab_name": "C"},
+        {**base, "group_id": "G2", "inn": "CELECOXIB", "inn_produit": "CELECOXIB",
+         "drug_id": "D004", "brand_name": "ARBREX", "lab_name": "D"},
+    ]
+
+    rendus = list(passages_equivalents(lignes))
+    assert len(rendus) == 2
+
+    par_substance = {p.dci_bases: p for p in rendus}
+    assert set(par_substance) == {("PARACETAMOL",), ("CELECOXIB",)}
+    assert "DOLIPRANE" in par_substance[("PARACETAMOL",)].text
+    assert "CELEBREX" in par_substance[("CELECOXIB",)].text
+
+
 def test_le_passage_equivalents_avertit_du_piege():
     """Meme substance et meme dosage ne veut pas dire interchangeable."""
     base = {
